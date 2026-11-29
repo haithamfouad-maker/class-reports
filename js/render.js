@@ -127,7 +127,9 @@ ${now?`<p style="font-size:24px;font-weight:700;color:${academy.theme==='hafizoo
     if(D.rev && report.rev?.from){
       const r = report.rev; const to = r.to || r.from;
       const rangeTxt = (r.from===to) ? sn(r.from) : t(`من ${sn(r.from)} إلى ${sn(to)}`, `From ${sn(r.from)} to ${sn(to)}`);
-      const its = [`<b>${esc(rangeTxt)}</b>`]; if(r.note) its.push(nl(r.note));
+      const its = [`<b>${esc(rangeTxt)}</b>`];
+      if(r.from2){ const to2 = r.to2 || r.from2; its.push(`<b>${esc((r.from2===to2) ? sn(r.from2) : t(`من ${sn(r.from2)} إلى ${sn(to2)}`, `From ${sn(r.from2)} to ${sn(to2)}`))}</b>`); }
+      if(r.note) its.push(nl(r.note));
       cs.push(card(t('المراجعة','Revision'), its, {bg:T.accSoft}));
     }
     if(cs.length) pages.push(['today', sec('today', t('ماذا فعلنا اليوم','What we did today'), t('الحفظ والمراجعة','Memorization and revision'), `<div style="display:flex;gap:40px">${cs.join('')}</div>`)]);

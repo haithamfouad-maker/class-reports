@@ -189,29 +189,31 @@ function editor(report, st){
 <label>المستوى<select data-p="level" data-num>${LEVELS.map((L,i)=>`<option value="${i+1}">${i+1} · ${L.en[0]} / ${L.ar[0]}</option>`).join('')}</select></label></div>
 <label>جملة تحت المستوى (اختياري)<input data-p="levelNote"></label></div>
 
-<div class="card"><h3>إيه اللي عملناه النهارده؟</h3>
+<div class="card"><h3>إيه اللي عملناه النهارده؟</h3><p class="hint">علّم على الأقسام اللي اتعملت في الحصة بس، والباقي مش هيظهر في التقرير.</p>
 <label class="chk"><input type="checkbox" data-did="memo">حفظ</label><label class="chk"><input type="checkbox" data-did="rev">مراجعة</label><label class="chk"><input type="checkbox" data-did="reading">قراءة</label><label class="chk"><input type="checkbox" data-did="tajweed">تجويد</label><label class="chk"><input type="checkbox" data-did="islamic">دراسات إسلامية</label></div>
 
-<div class="card" data-sec="memo"><h3>الحفظ</h3><div class="row"><label>السورة<select data-p="memo.surah" data-num>${surahOpts()}</select></label><label>حتى آية<input type="number" min="1" data-p="memo.ayah" data-num></label></div><label>ملاحظة قصيرة (اختياري)<input data-p="memo.note"></label></div>
+<div class="card" data-sec="memo"><h3>الحفظ</h3><p class="hint">اكتب هنا الحفظ الجديد اللي سمّعه الطالب النهارده: السورة وآخر آية وصلها.</p><div class="row"><label>السورة<select data-p="memo.surah" data-num>${surahOpts()}</select></label><label>حتى آية<input type="number" min="1" data-p="memo.ayah" data-num></label></div><label>ملاحظة قصيرة (اختياري)<input data-p="memo.note"></label></div>
 
-<div class="card" data-sec="rev"><h3>المراجعة</h3><div class="row"><label>من سورة<select data-p="rev.from" data-num>${surahOpts()}</select></label><label>إلى سورة<select data-p="rev.to" data-num>${surahOpts()}</select></label></div><label>ملاحظة قصيرة (اختياري)<input data-p="rev.note"></label></div>
+<div class="card" data-sec="rev"><h3>المراجعة</h3><p class="hint">اكتب هنا اللي راجعه الطالب النهارده: من أي سورة لأي سورة.</p><div class="row"><label>من سورة<select data-p="rev.from" data-num>${surahOpts()}</select></label><label>إلى سورة<select data-p="rev.to" data-num>${surahOpts()}</select></label></div>
+<p class="hint" style="margin-top:6px">مراجعة إضافية (اختياري): لو راجع سورة أو مدى تاني غير الأول، اكتبه هنا. مش بيأثر على تقدّم دورة المراجعة.</p>
+<div class="row"><label>من سورة<select data-p="rev.from2" data-num>${surahOpts()}</select></label><label>إلى سورة (اختياري)<select data-p="rev.to2" data-num>${surahOpts()}</select></label></div><label>ملاحظة قصيرة (اختياري)<input data-p="rev.note"></label></div>
 
-<div class="card" data-sec="reading"><h3>القراءة</h3><label>إيه اللي قريناه (صفحة/سورة/كتاب)<input data-p="reading.text" placeholder="مثال: Iqraa’ book 6, page 15"></label>
+<div class="card" data-sec="reading"><h3>القراءة</h3><p class="hint">اكتب هنا اللي قرأه الطالب النهارده في كتاب القراءة أو المصحف: الصفحة أو السورة.</p><label>إيه اللي قريناه (صفحة/سورة/كتاب)<input data-p="reading.text" placeholder="مثال: Iqraa’ book 6, page 15"></label>
 <label>القاعدة اللي اتدرّبنا عليها (اختياري)<textarea data-p="reading.rule"></textarea></label>
 <label>صورة الصفحة<input type="file" accept="image/*" id="photoIn"></label><img id="photoPrev" class="photo-prev hide" alt=""><button class="btn red sm hide" id="photoDel" type="button">شيل الصورة</button></div>
 
-<div class="card" data-sec="tajweed"><h3>تجويد</h3><label>اسم القاعدة<input data-p="tajweed.name" placeholder="مثال: Izhar Halqi"></label>
+<div class="card" data-sec="tajweed"><h3>تجويد</h3><p class="hint">اكتب هنا القاعدة اللي اتشرحت النهارده وملخصها.</p><label>اسم القاعدة<input data-p="tajweed.name" placeholder="مثال: Izhar Halqi"></label>
 <label>ملخص في سطرين أو تلاتة (بلغة التقرير)<textarea data-p="tajweed.summary"></textarea></label>
 <div class="row"><label>الحروف (اختياري)<input data-p="tajweed.letters" placeholder="ء ه ع ح غ خ"></label><label>أمثلة (اختياري)<input data-p="tajweed.examples" placeholder="مَنْ آمَنَ · مِنْ هَادٍ"></label></div>
 <label class="chk"><input type="checkbox" data-pc="tajweed.pdf">اكتب إن الشرح الكامل في ملف الـPDF المرفق</label></div>
 
-<div class="card" data-sec="islamic"><h3>دراسات إسلامية</h3><div class="row"><label>الكتاب / المادة<input data-p="islamic.book" placeholder="I Love Islam book 1"></label><label>الموضوع<input data-p="islamic.title"></label></div><label>اللي اتشرح (بلغة التقرير)<textarea data-p="islamic.text"></textarea></label></div>
+<div class="card" data-sec="islamic"><h3>دراسات إسلامية</h3><p class="hint">اكتب هنا الكتاب والموضوع اللي اتشرح النهارده.</p><div class="row"><label>الكتاب / المادة<input data-p="islamic.book" placeholder="I Love Islam book 1"></label><label>الموضوع<input data-p="islamic.title"></label></div><label>اللي اتشرح (بلغة التقرير)<textarea data-p="islamic.text"></textarea></label></div>
 
 <div class="card"><h3>التقييمات</h3>${rrow('reading','القراءة')}${rrow('tajweed','التجويد')}${rrow('memo','الحفظ')}${rrow('rev','المراجعة')}${rrow('focus','التركيز والأدب')}<p style="font-size:13px;color:var(--soft);margin:6px 0 0">اللي تقييمه "بدون" مش هيظهر في التقرير.</p></div>
 
 <div class="card"><h3>الملاحظات (سطر لكل نقطة، بلغة التقرير)</h3><label>ما أحسن فيه<textarea data-p="well"></textarea></label><label>ما يحتاج إلى العمل عليه<textarea data-p="work"></textarea></label></div>
 
-<div class="card"><h3>الواجب</h3>
+<div class="card"><h3>الواجب</h3><p class="hint">اللي الطالب هيذاكره قبل الحصة الجاية. بيتملي تلقائي من الحفظ والمراجعة، وتقدر تعدّله.</p>
 <div class="row"><label>حفظ: السورة<select data-p="hw.memoSurah" data-num data-touch="memo">${surahOpts()}</select></label><label>حتى آية<input type="number" min="1" data-p="hw.memoAyah" data-num data-touch="memo"></label></div>
 <label>ملاحظة على الحفظ (اختياري)<input data-p="hw.memoNote"></label>
 <div class="row"><label>مراجعة: من سورة<select data-p="hw.revSurah" data-num data-touch="rev">${surahOpts()}</select></label><label>إلى سورة (اختياري)<select data-p="hw.revTo" data-num>${surahOpts()}</select></label></div>

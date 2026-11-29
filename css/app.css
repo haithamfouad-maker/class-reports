@@ -70,3 +70,5 @@ a.btn{text-decoration:none;display:inline-block}
   #printRoot{display:block!important}
   #printRoot .page{break-after:page;page-break-after:always;break-inside:avoid}
 }
+
+.hint{font-size:13px;color:var(--soft);margin:-4px 0 10px;line-height:1.6}
