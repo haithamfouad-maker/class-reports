@@ -182,10 +182,11 @@ ${r.rule?`<div style="background:${T.card};border:2px solid ${T.line};border-rad
   // ---------- HOMEWORK ----------
   const H = report.hw || {};
   const hcards = [];
-  const hc = (lab, task, det) => `<div style="flex:1;min-width:380px;display:flex;flex-direction:column;gap:16px;background:${T.card};border:2px solid ${T.line};border-radius:${T.radius}px;padding:40px 44px"><p style="font-size:24px;font-weight:700;${ar?'':'letter-spacing:3px;'}color:${T.accInk}">${esc(lab)}</p><h3 style="font-family:${HEAD};font-size:${ar?46:40}px;font-weight:${ar?700:T.hw};line-height:1.3;color:${T.ink}">${esc(task)}</h3>${det?p(nl(det),26,`color:${T.soft}`):''}</div>`;
+  const hc = (lab, task, det) => `<div style="flex:1;min-width:380px;display:flex;flex-direction:column;gap:16px;background:${T.card};border:2px solid ${T.line};border-radius:${T.radius}px;padding:40px 44px"><p style="font-size:24px;font-weight:700;${ar?'':'letter-spacing:3px;'}color:${T.accInk}">${esc(lab)}</p><h3 style="font-family:${HEAD};font-size:${ar?46:40}px;font-weight:${ar?700:T.hw};line-height:1.3;color:${T.ink}">${Array.isArray(task)?task.map(esc).join('<br>'):esc(task)}</h3>${det?p(nl(det),26,`color:${T.soft}`):''}</div>`;
   const up = x => ar ? x : x.toUpperCase();
   if(H.memoSurah) hcards.push(hc(up(t('حفظ جديد','New memorization')), t(`${sn(H.memoSurah)}${H.memoAyah?'، حتى الآية '+H.memoAyah:''}`, `${sn(H.memoSurah)}${H.memoAyah?', up to ayah '+H.memoAyah:''}`), H.memoNote));
-  if(H.revSurah) hcards.push(hc(up(t('مراجعة','Revision')), t(`${H.revTo&&H.revTo!==H.revSurah?`من ${sn(H.revSurah)} إلى ${sn(H.revTo)}`:`من ${sn(H.revSurah)}`}`, `${H.revTo&&H.revTo!==H.revSurah?`From ${sn(H.revSurah)} to ${sn(H.revTo)}`:`From ${sn(H.revSurah)}`}`), H.revNote));
+  { const rg = [{from:H.revSurah,to:H.revTo}, ...(H.revExtra||[])].filter(x=>x && x.from).map(x=>{ const to=x.to||x.from; return (x.from===to) ? t(`${sn(x.from)}`, `${sn(x.from)}`) : t(`من ${sn(x.from)} إلى ${sn(to)}`, `From ${sn(x.from)} to ${sn(to)}`); });
+    if(rg.length){ if(rg.length===1 && !(H.revExtra||[]).length && H.revSurah && !(H.revTo&&H.revTo!==H.revSurah)) rg[0]=t(`من ${sn(H.revSurah)}`, `From ${sn(H.revSurah)}`); hcards.push(hc(up(t('مراجعة','Revision')), rg, H.revNote)); } }
   if(H.reading) hcards.push(hc(up(t('قراءة','Reading')), H.reading, ''));
   if(H.tajweed) hcards.push(hc(up(t('تجويد','Tajweed')), H.tajweed, ''));
   if(H.islamic) hcards.push(hc(up(t('دراسات إسلامية','Islamic studies')), H.islamic, ''));

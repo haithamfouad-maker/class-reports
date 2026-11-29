@@ -200,7 +200,7 @@ function editor(report, st){
 
 <div class="card" data-sec="reading"><h3>القراءة</h3><p class="hint">اكتب هنا اللي قرأه الطالب النهارده في كتاب القراءة أو المصحف: الصفحة أو السورة.</p><label>إيه اللي قريناه (صفحة/سورة/كتاب)<input data-p="reading.text" placeholder="مثال: Iqraa’ book 6, page 15"></label>
 <label>القاعدة اللي اتدرّبنا عليها (اختياري)<textarea data-p="reading.rule"></textarea></label>
-<label>صورة الصفحة<input type="file" accept="image/*" id="photoIn"></label><img id="photoPrev" class="photo-prev hide" alt=""><button class="btn red sm hide" id="photoDel" type="button">شيل الصورة</button></div>
+<label>صورة الصفحة (بتتمسح تلقائيًا بعد 3 شهور من تاريخ التقرير)<input type="file" accept="image/*" id="photoIn"></label><img id="photoPrev" class="photo-prev hide" alt=""><button class="btn red sm hide" id="photoDel" type="button">شيل الصورة</button></div>
 
 <div class="card" data-sec="tajweed"><h3>تجويد</h3><p class="hint">اكتب هنا القاعدة اللي اتشرحت النهارده وملخصها.</p><label>اسم القاعدة<input data-p="tajweed.name" placeholder="مثال: Izhar Halqi"></label>
 <label>ملخص في سطرين أو تلاتة (بلغة التقرير)<textarea data-p="tajweed.summary"></textarea></label>
@@ -217,6 +217,7 @@ function editor(report, st){
 <div class="row"><label>حفظ: السورة<select data-p="hw.memoSurah" data-num data-touch="memo">${surahOpts()}</select></label><label>حتى آية<input type="number" min="1" data-p="hw.memoAyah" data-num data-touch="memo"></label></div>
 <label>ملاحظة على الحفظ (اختياري)<input data-p="hw.memoNote"></label>
 <div class="row"><label>مراجعة: من سورة<select data-p="hw.revSurah" data-num data-touch="rev">${surahOpts()}</select></label><label>إلى سورة (اختياري)<select data-p="hw.revTo" data-num>${surahOpts()}</select></label></div>
+<div id="rxBox"></div><button class="btn alt sm" type="button" id="rxAdd">+ إضافة مدى آخر</button>
 <label>ملاحظة على المراجعة (اختياري)<input data-p="hw.revNote"></label>
 <div class="row"><label>قراءة<input data-p="hw.reading"></label><label>تجويد<input data-p="hw.tajweed"></label></div>
 <label>دراسات إسلامية<input data-p="hw.islamic"></label>
@@ -242,12 +243,15 @@ function editor(report, st){
   const showSecs = () => { $$('[data-sec]').forEach(c => c.classList.toggle('hide', !R.did[c.dataset.sec])); };
   const paintRates = () => $$('[data-rate]').forEach(b => $$('button',b).forEach(x => x.classList.toggle('on', Number(x.dataset.n)===(R.ratings[b.dataset.rate]||0) && Number(x.dataset.n)>0)));
   const paintPhoto = () => { const img=$('#photoPrev'); const has=!!R.reading?.photo; img.classList.toggle('hide',!has); $('#photoDel').classList.toggle('hide',!has); if(has) img.src=R.reading.photo; };
-  showSecs(); paintRates(); paintPhoto(); refresh();
+  R.hw = R.hw || {}; R.hw.revExtra = R.hw.revExtra || [];
+  const paintRx = () => { $('#rxBox').innerHTML = R.hw.revExtra.map((x,i)=>`<div class="row" style="align-items:end"><label>مراجعة: من سورة<select data-rx="${i}.from" data-num>${surahOpts(x.from)}</select></label><label>إلى سورة (اختياري)<select data-rx="${i}.to" data-num>${surahOpts(x.to)}</select></label><button class="btn red sm" type="button" data-rxdel="${i}">حذف</button></div>`).join(''); };
+  showSecs(); paintRates(); paintPhoto(); paintRx(); refresh();
 
   const root = app;
   root.oninput = root.onchange = async ev => {
     const el = ev.target;
     if(el.id==='photoIn' && el.files[0]){ R.reading = R.reading||{}; R.reading.photo = await fileToDataURL(el.files[0], 1100, 'image/jpeg', .72); paintPhoto(); sync(); refresh(); return; }
+    if(el.dataset.rx){ const [i,k] = el.dataset.rx.split('.'); R.hw.revExtra[i][k] = el.value==='' ? '' : Number(el.value); refresh(); return; }
     if(el.dataset.did){ R.did[el.dataset.did] = el.checked; showSecs(); sync(); refresh(); return; }
     if(el.dataset.pc){ setPath(R, el.dataset.pc, el.checked); refresh(); return; }
     if(el.dataset.p){
@@ -261,6 +265,8 @@ function editor(report, st){
   };
   root.onclick = ev => {
     const b = ev.target.closest('[data-rate] button'); if(b){ R.ratings[b.parentElement.dataset.rate] = Number(b.dataset.n); paintRates(); refresh(); return; }
+    if(ev.target.id==='rxAdd'){ R.hw.revExtra.push({from:'',to:''}); paintRx(); refresh(); return; }
+    if(ev.target.dataset.rxdel!==undefined){ R.hw.revExtra.splice(Number(ev.target.dataset.rxdel),1); paintRx(); refresh(); return; }
     if(ev.target.id==='photoDel'){ R.reading.photo=''; $('#photoIn').value=''; paintPhoto(); refresh(); }
   };
 }
@@ -298,6 +304,7 @@ window.addEventListener('resize', scalePreview);
 async function saveReport(){
   const st = ST;
   const o = JSON.parse(JSON.stringify(R)); delete o.islamicLines;
+  if(o.hw) o.hw.revExtra = (o.hw.revExtra||[]).filter(x=>x && x.from);
   if(!o.date) { toast('اكتب التاريخ'); return null; }
   const saved = await store.put('reports', o); R.id = saved.id;
   // update the student's current state from this report if it is their latest
@@ -357,9 +364,19 @@ document.addEventListener('change', async ev => {
     await loadAll(); toast('تم استيراد '+n+' طالب'); route();
   }catch(e){ toast('الملف غير صالح'); }
 });
+// ---------- حذف الصور القديمة (أكتر من 3 شهور) ----------
+const PHOTO_DAYS = 90;
+async function purgeOldPhotos(){
+  const cut = new Date(Date.now() - PHOTO_DAYS*864e5).toISOString().slice(0,10);
+  let n = 0;
+  for(const r of S.reports){ if(r.date && r.date < cut && r.reading?.photo){ const o = JSON.parse(JSON.stringify(r)); o.reading.photo = ''; await store.put('reports', o); n++; } }
+  for(const st of S.students){ if(st.progress?.readingPhoto && st.progress.readingDate && st.progress.readingDate < cut){ const o = JSON.parse(JSON.stringify(st)); o.progress.readingPhoto = ''; await store.put('students', o); n++; } }
+  if(n){ await loadAll(); toast('اتمسحت '+n+' صورة أقدم من 3 شهور'); }
+}
 // ---------- boot ----------
 store.init(async u => {
   S.user = u;
   if(u){ try{ await loadAll(); }catch(e){ console.error(e); toast('تعذّر تحميل البيانات: '+e.message); } }
   route();
+  if(u){ try{ await purgeOldPhotos(); }catch(e){ console.error(e); } }
 }).catch(e => { app.innerHTML = `<div class="wrap"><div class="box warn">تعذّر تشغيل Firebase: ${esc(e.message)}</div></div>`; });
