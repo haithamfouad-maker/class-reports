@@ -1,0 +1,363 @@
+import * as store from './store.js';
+import { SURAHS, BUILTIN_ACADEMIES, LEVELS, SHEIKHS, fmtDate, fileDate } from './data.js';
+import { derive, changes, missing, esc, getTheme } from './render.js';
+
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const app = $('#app');
+let S = { user:null, academies:[], students:[], reports:[], settings:{} };
+
+// ---------- helpers ----------
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const toast = (m, ms=2600) => { const t=$('#toast'); t.textContent=m; t.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(()=>t.style.display='none',ms); };
+const getPath = (o,p) => p.split('.').reduce((a,k)=>a==null?a:a[k], o);
+const setPath = (o,p,v) => { const ks=p.split('.'); let a=o; ks.slice(0,-1).forEach(k=>{ if(a[k]==null||typeof a[k]!=='object') a[k]={}; a=a[k]; }); a[ks.at(-1)]=v; };
+const surahOpts = sel => '<option value="">—</option>' + SURAHS.map((s,i)=>`<option value="${i+1}" ${Number(sel)===i+1?'selected':''}>${i+1} · ${s[0]} — ${s[1]}</option>`).join('');
+const academyById = id => S.academies.find(a=>a.id===id);
+const studentById = id => S.students.find(s=>s.id===id);
+const sortDesc = (a,b) => (b.date||'').localeCompare(a.date||'') || (b.updatedAt||0)-(a.updatedAt||0);
+const nextRev = (done, memo) => { if(!done) return 114; const n = done-1; return (memo && n < memo) ? 114 : n; };
+
+async function loadAll(){
+  const [custom, students, reports, settings] = await Promise.all([store.list('academies'), store.list('students'), store.list('reports'), store.getSettings()]);
+  S.academies = [...BUILTIN_ACADEMIES, ...custom];
+  S.students = students; S.reports = reports; S.settings = settings;
+}
+function shell(title, body, back){
+  app.innerHTML = `<div class="top">${back?`<a href="${back}">‹ رجوع</a>`:''}<h1>${esc(title)}</h1><a href="#/">الرئيسية</a><a href="#/settings">⚙</a>${store.MODE==='firebase'?'<button data-act="out">خروج</button>':''}</div><div class="wrap">${body}</div>`;
+}
+
+// ---------- router ----------
+async function route(){
+  if(!S.user){ return loginScreen(); }
+  const h = location.hash.replace(/^#\/?/,'').split('/');
+  const [a,b] = h;
+  window.scrollTo(0,0);
+  if(a==='academy') return academyPage(b);
+  if(a==='student') return studentPage(b);
+  if(a==='report') return reportPage(b);
+  if(a==='new') return newReport(b);
+  if(a==='settings') return settingsPage();
+  return home();
+}
+window.addEventListener('hashchange', route);
+
+function loginScreen(){
+  app.innerHTML = `<div class="login card"><img src="assets/alhalaqa-light.png" alt=""><h2>تقارير الحصص</h2><p>سجّل الدخول بحساب Google عشان تفتح تقاريرك من أي جهاز.</p><button class="btn" data-act="login">دخول بحساب Google</button></div>`;
+}
+
+// ---------- home ----------
+function home(){
+  const tiles = S.academies.map(a=>{
+    const T = getTheme(a);
+    const n = S.students.filter(s=>s.academyId===a.id).length, r = S.reports.filter(x=>x.academyId===a.id).length;
+    return `<a class="tile" href="#/academy/${a.id}"><div class="logo"><img src="${esc(T.logoLight)}" alt=""></div><b>${esc(a.nameAr||a.name)}</b><small>${n} طالب · ${r} تقرير</small></a>`;
+  }).join('');
+  const recent = [...S.reports].sort(sortDesc).slice(0,12).map(r=>{
+    const st = studentById(r.studentId), ac = academyById(r.academyId);
+    return `<div class="item"><div class="grow"><b>${esc(st?.name||'—')}</b> <span class="pill">${esc(ac?.short||ac?.name||'')}</span><small>${fmtDate(r.date,false)} · ${r.lang==='ar'?'عربي':'English'}</small></div><a class="btn alt sm" href="#/report/${r.id}">فتح</a><button class="btn sm" data-act="pdf" data-id="${r.id}">PDF</button></div>`;
+  }).join('') || '<p style="color:var(--soft)">لسه مفيش تقارير.</p>';
+  shell('تقارير الحصص', `<h2>الأكاديميات</h2><div class="grid">${tiles}<a class="tile add" href="#/academy/new">＋ أكاديمية جديدة</a></div><h2>آخر التقارير</h2><div class="card list">${recent}</div>${store.MODE==='local'?'<div class="box warn">أنت في <b>وضع التجربة</b>: كل شيء بيتحفظ على الجهاز ده فقط. لتفعيل Firebase اتبع ملف README-AR.md.</div>':''}`);
+}
+
+// ---------- academy ----------
+function academyPage(id){
+  if(id==='new') return academyForm();
+  const a = academyById(id); if(!a) return home();
+  const studs = S.students.filter(s=>s.academyId===id).sort((x,y)=>x.name.localeCompare(y.name));
+  const rows = studs.map(s=>{
+    const last = S.reports.filter(r=>r.studentId===s.id).sort(sortDesc)[0];
+    return `<div class="item"><div class="grow"><a href="#/student/${s.id}"><b>${esc(s.name)}</b></a>${s.nameAr?` <span style="color:var(--soft)">${esc(s.nameAr)}</span>`:''}<small>${last?'آخر تقرير: '+fmtDate(last.date,false):'لا تقارير بعد'}</small></div><a class="btn sm" href="#/new/${s.id}">تقرير جديد</a></div>`;
+  }).join('') || '<p style="color:var(--soft)">لسه مفيش طلاب. أضف أول طالب.</p>';
+  const reps = S.reports.filter(r=>r.academyId===id).sort(sortDesc).slice(0,30).map(r=>`<div class="item"><div class="grow"><b>${esc(studentById(r.studentId)?.name||'—')}</b><small>${fmtDate(r.date,false)} · ${r.lang==='ar'?'عربي':'English'}</small></div><a class="btn alt sm" href="#/report/${r.id}">فتح</a><button class="btn sm" data-act="pdf" data-id="${r.id}">PDF</button></div>`).join('') || '<p style="color:var(--soft)">لا يوجد سجل.</p>';
+  shell(a.nameAr||a.name, `<div class="row" style="margin-bottom:8px"><button class="btn" data-act="addStudent" data-ac="${id}">＋ طالب جديد</button>${a.builtin?'':`<button class="btn alt" data-act="editAcademy" data-id="${id}">تعديل الأكاديمية</button>`}</div><h2>الطلاب</h2><div class="card list">${rows}</div><h2>سجل التقارير</h2><div class="card list">${reps}</div>`, '#/');
+}
+function academyForm(a){
+  a = a || { id:'', name:'', nameAr:'', lang:'en', color:'#2F5D50' };
+  const m = document.createElement('div'); m.className='modal';
+  m.innerHTML = `<div class="card"><h3>${a.id?'تعديل':'إضافة'} أكاديمية</h3>
+<label>الاسم بالإنجليزي<input id="f_n" value="${esc(a.name)}"></label>
+<label>الاسم بالعربي<input id="f_nar" value="${esc(a.nameAr)}"></label>
+<div class="row"><label>اللغة الافتراضية للتقارير<select id="f_l"><option value="en" ${a.lang==='en'?'selected':''}>English</option><option value="ar" ${a.lang==='ar'?'selected':''}>عربي</option></select></label><label>اللون الأساسي<input id="f_c" type="color" value="${a.color}" style="height:46px"></label></div>
+<label>اللوجو (صورة)<input id="f_logo" type="file" accept="image/*"></label>
+<div class="row"><button class="btn" id="f_ok">حفظ</button><button class="btn alt" id="f_x">إلغاء</button></div></div>`;
+  document.body.appendChild(m);
+  $('#f_x',m).onclick = () => m.remove();
+  $('#f_ok',m).onclick = async () => {
+    const o = { ...a, name:$('#f_n',m).value.trim(), nameAr:$('#f_nar',m).value.trim(), lang:$('#f_l',m).value, color:$('#f_c',m).value, theme:'custom' };
+    if(!o.name) return toast('اكتب اسم الأكاديمية');
+    o.short = o.name.split(' ')[0];
+    const f = $('#f_logo',m).files[0]; if(f) o.logo = await fileToDataURL(f, 500, 'image/png');
+    const saved = await store.put('academies', o);
+    await loadAll(); m.remove(); location.hash = '#/academy/'+saved.id; route();
+  };
+}
+
+// ---------- students ----------
+function studentForm(st, academyId){
+  st = st || { id:'', academyId, name:'', nameAr:'', lang:'en', level:4, sheikh:'husary', tracks:{memo:true,rev:true,reading:true,tajweed:false,islamic:false}, progress:{} };
+  const ac = academyById(st.academyId);
+  const m = document.createElement('div'); m.className='modal';
+  const tk = k => st.tracks?.[k] ? 'checked' : '';
+  m.innerHTML = `<div class="card"><h3>${st.id?'ملف الطالب':'طالب جديد'} — ${esc(ac?.nameAr||ac?.name||'')}</h3>
+<div class="row"><label>الاسم بالإنجليزي<input id="s_n" value="${esc(st.name)}"></label><label>الاسم بالعربي<input id="s_nar" value="${esc(st.nameAr||'')}"></label></div>
+<div class="row"><label>لغة التقرير<select id="s_l"><option value="en" ${st.lang==='en'?'selected':''}>English</option><option value="ar" ${st.lang==='ar'?'selected':''}>عربي</option><option value="both" ${st.lang==='both'?'selected':''}>الاتنين (نسختين)</option></select></label>
+<label>المستوى الحالي<select id="s_lv">${LEVELS.map((L,i)=>`<option value="${i+1}" ${Number(st.level)===i+1?'selected':''}>${i+1} · ${L.en[0]} / ${L.ar[0]}</option>`).join('')}</select></label>
+<label>الشيخ<select id="s_sh"><option value="husary" ${st.sheikh==='husary'?'selected':''}>الحصري</option><option value="mishary" ${st.sheikh==='mishary'?'selected':''}>مشاري العفاسي</option><option value="none" ${st.sheikh==='none'?'selected':''}>بدون صفحة استماع</option></select></label></div>
+<label style="margin-bottom:4px">بيدرس إيه؟ (يظهر في التقدّم هذه المسارات فقط)</label>
+<div><label class="chk"><input type="checkbox" id="t_memo" ${tk('memo')}>حفظ</label><label class="chk"><input type="checkbox" id="t_rev" ${tk('rev')}>مراجعة</label><label class="chk"><input type="checkbox" id="t_reading" ${tk('reading')}>قراءة</label><label class="chk"><input type="checkbox" id="t_tajweed" ${tk('tajweed')}>تجويد</label><label class="chk"><input type="checkbox" id="t_islamic" ${tk('islamic')}>دراسات إسلامية</label></div>
+<div class="row" style="margin-top:10px"><button class="btn" id="s_ok">حفظ</button><button class="btn alt" id="s_x">إلغاء</button>${st.id?'<button class="btn red" id="s_del" style="margin-inline-start:auto">حذف الطالب</button>':''}</div></div>`;
+  document.body.appendChild(m);
+  $('#s_x',m).onclick = () => m.remove();
+  if(st.id) $('#s_del',m).onclick = async () => {
+    if(!confirm('حذف الطالب وكل تقاريره؟ لا يمكن التراجع.')) return;
+    for(const r of S.reports.filter(r=>r.studentId===st.id)) await store.del('reports', r.id);
+    await store.del('students', st.id); await loadAll(); m.remove(); location.hash = '#/academy/'+st.academyId; route();
+  };
+  $('#s_ok',m).onclick = async () => {
+    const o = { ...st, name:$('#s_n',m).value.trim(), nameAr:$('#s_nar',m).value.trim(), lang:$('#s_l',m).value, level:Number($('#s_lv',m).value), sheikh:$('#s_sh',m).value,
+      tracks:{ memo:$('#t_memo',m).checked, rev:$('#t_rev',m).checked, reading:$('#t_reading',m).checked, tajweed:$('#t_tajweed',m).checked, islamic:$('#t_islamic',m).checked } };
+    if(!o.name && !o.nameAr) return toast('اكتب اسم الطالب');
+    if(!o.name) o.name = o.nameAr;
+    await store.put('students', o); await loadAll(); m.remove(); route();
+  };
+}
+function studentPage(id){
+  const st = studentById(id); if(!st) return home();
+  const ac = academyById(st.academyId);
+  const reps = S.reports.filter(r=>r.studentId===id).sort(sortDesc).map(r=>`<div class="item"><div class="grow"><b>${fmtDate(r.date,false)}</b> <span class="pill">${r.lang==='ar'?'عربي':'English'}</span></div><a class="btn alt sm" href="#/report/${r.id}">فتح / تعديل</a><button class="btn sm" data-act="pdf" data-id="${r.id}">PDF</button><button class="btn red sm" data-act="delrep" data-id="${r.id}">حذف</button></div>`).join('') || '<p style="color:var(--soft)">لا تقارير بعد.</p>';
+  const P = st.progress||{};
+  const lines = [];
+  if(P.memoSurah) lines.push(`الحفظ: ${SURAHS[P.memoSurah-1][1]}${P.memoAyah?' آية '+P.memoAyah:''}`);
+  if(P.revDone) lines.push(`المراجعة وصلت: ${SURAHS[P.revDone-1][1]}`);
+  if(P.reading) lines.push(`القراءة: ${P.reading}`);
+  if(P.tajweedNow) lines.push(`التجويد: ${P.tajweedNow}`);
+  shell(st.name, `<div class="crumbs">${esc(ac?.nameAr||ac?.name||'')} · المستوى ${st.level}</div>
+<div class="row" style="margin-bottom:10px"><a class="btn" href="#/new/${id}">＋ تقرير جديد</a><button class="btn alt" data-act="editStudent" data-id="${id}">تعديل الملف</button></div>
+<div class="card"><h3>آخر حالة</h3>${lines.length?'<ul style="margin:0;padding:0 18px">'+lines.map(l=>`<li>${esc(l)}</li>`).join('')+'</ul>':'<span style="color:var(--soft)">هتتملي تلقائيًا بعد أول تقرير.</span>'}</div>
+<h2>السجل</h2><div class="card list">${reps}</div>`, '#/academy/'+st.academyId);
+}
+
+// ---------- settings ----------
+function settingsPage(){
+  shell('الإعدادات', `<div class="card"><h3>اسم المعلم في التقارير</h3><label>بالإنجليزي<input id="se_en" value="${esc(S.settings.teacherEn||'Haitham Fouad')}"></label><label>بالعربي<input id="se_ar" value="${esc(S.settings.teacherAr||'أ/ هيثم فؤاد')}"></label><button class="btn" data-act="saveSettings">حفظ</button></div>
+<div class="card"><h3>نسخة احتياطية</h3><p style="color:var(--soft);font-size:14px">تنزيل كل الطلاب والتقارير في ملف واحد.</p><button class="btn alt" data-act="backup">تنزيل نسخة احتياطية</button></div>
+<div class="card"><h3>استيراد طلاب</h3><p style="color:var(--soft);font-size:14px">لو بعتلك ملف طلاب (JSON) اختاره هنا.</p><input type="file" id="impIn" accept=".json"></div>
+<div class="card"><h3>الحساب</h3><p>${esc(S.user.email||'')}</p><p style="color:var(--soft);font-size:14px">الوضع: ${store.MODE==='firebase'?'Firebase (متزامن بين الأجهزة)':'تجربة (على هذا الجهاز فقط)'}</p></div>`, '#/');
+}
+
+// ---------- report: create / edit ----------
+function blankReport(st, prevReport){
+  const P = JSON.parse(JSON.stringify(st.progress || {}));
+  if(!P.revCycle) P.revCycle = 1;
+  const tr = st.tracks || {};
+  const lang = st.lang==='both' ? 'ar' : (st.lang || 'en');
+  return {
+    id:'', studentId:st.id, academyId:st.academyId, date:today(), lang, level:st.level||1, levelNote:'',
+    did:{ memo:!!tr.memo, rev:!!tr.rev, reading:!!tr.reading, tajweed:false, islamic:false },
+    memo:{}, rev:{}, reading:{}, tajweed:{ pdf:true }, islamic:{},
+    ratings:{ reading:0, tajweed:0, memo:0, rev:0, focus:0 }, rnotes:{}, well:'', work:'',
+    hw:{ memoSurah:tr.memo?(P.memoSurah||''):'', memoAyah:tr.memo?(P.memoAyah||''):'', revSurah:tr.rev?(nextRev(P.revDone,P.memoSurah)||''):'', tip:!!(tr.memo||tr.rev) },
+    sheikh: st.sheikh || 'husary', progress:P
+  };
+}
+function newReport(studentId){
+  const st = studentById(studentId); if(!st) return home();
+  const r = blankReport(st);
+  editor(r, st);
+}
+function reportPage(id){
+  const r = S.reports.find(x=>x.id===id); if(!r) return home();
+  const st = studentById(r.studentId);
+  editor(JSON.parse(JSON.stringify(r)), st);
+}
+
+let R = null, ST = null, touched = {};
+function editor(report, st){
+  R = report; ST = st; touched = {};
+  const ac = academyById(R.academyId);
+  const prev = S.reports.filter(x=>x.studentId===st.id && x.id!==R.id && (x.date||'')<=(R.date||'9999')).sort(sortDesc)[0];
+  const tr = st.tracks||{};
+  const stars = k => `<div class="stars" data-rate="${k}">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}">${n}</button>`).join('')}<button type="button" data-n="0" style="width:auto;padding:0 10px">بدون</button></div>`;
+  const rrow = (k,l) => `<div class="ratingrow"><b>${l}</b>${stars(k)}<input data-p="rnotes.${k}" placeholder="تعليق قصير (اختياري) بلغة التقرير"></div>`;
+  shell(`${st.name} — تقرير`, `
+<div class="crumbs">${esc(ac?.nameAr||ac?.name||'')} · ${R.id?'تعديل تقرير':'تقرير جديد'}</div>
+<div id="warn"></div>
+<div class="card"><h3>الأساسيات</h3><div class="row">
+<label>التاريخ<input type="date" data-p="date"></label>
+<label>لغة التقرير<select data-p="lang"><option value="en">English</option><option value="ar">عربي</option></select></label>
+<label>المستوى<select data-p="level" data-num>${LEVELS.map((L,i)=>`<option value="${i+1}">${i+1} · ${L.en[0]} / ${L.ar[0]}</option>`).join('')}</select></label></div>
+<label>جملة تحت المستوى (اختياري)<input data-p="levelNote"></label></div>
+
+<div class="card"><h3>إيه اللي عملناه النهارده؟</h3>
+<label class="chk"><input type="checkbox" data-did="memo">حفظ</label><label class="chk"><input type="checkbox" data-did="rev">مراجعة</label><label class="chk"><input type="checkbox" data-did="reading">قراءة</label><label class="chk"><input type="checkbox" data-did="tajweed">تجويد</label><label class="chk"><input type="checkbox" data-did="islamic">دراسات إسلامية</label></div>
+
+<div class="card" data-sec="memo"><h3>الحفظ</h3><div class="row"><label>السورة<select data-p="memo.surah" data-num>${surahOpts()}</select></label><label>حتى آية<input type="number" min="1" data-p="memo.ayah" data-num></label></div><label>ملاحظة قصيرة (اختياري)<input data-p="memo.note"></label></div>
+
+<div class="card" data-sec="rev"><h3>المراجعة</h3><div class="row"><label>من سورة<select data-p="rev.from" data-num>${surahOpts()}</select></label><label>إلى سورة<select data-p="rev.to" data-num>${surahOpts()}</select></label></div><label>ملاحظة قصيرة (اختياري)<input data-p="rev.note"></label></div>
+
+<div class="card" data-sec="reading"><h3>القراءة</h3><label>إيه اللي قريناه (صفحة/سورة/كتاب)<input data-p="reading.text" placeholder="مثال: Iqraa’ book 6, page 15"></label>
+<label>القاعدة اللي اتدرّبنا عليها (اختياري)<textarea data-p="reading.rule"></textarea></label>
+<label>صورة الصفحة<input type="file" accept="image/*" id="photoIn"></label><img id="photoPrev" class="photo-prev hide" alt=""><button class="btn red sm hide" id="photoDel" type="button">شيل الصورة</button></div>
+
+<div class="card" data-sec="tajweed"><h3>تجويد</h3><label>اسم القاعدة<input data-p="tajweed.name" placeholder="مثال: Izhar Halqi"></label>
+<label>ملخص في سطرين أو تلاتة (بلغة التقرير)<textarea data-p="tajweed.summary"></textarea></label>
+<div class="row"><label>الحروف (اختياري)<input data-p="tajweed.letters" placeholder="ء ه ع ح غ خ"></label><label>أمثلة (اختياري)<input data-p="tajweed.examples" placeholder="مَنْ آمَنَ · مِنْ هَادٍ"></label></div>
+<label class="chk"><input type="checkbox" data-pc="tajweed.pdf">اكتب إن الشرح الكامل في ملف الـPDF المرفق</label></div>
+
+<div class="card" data-sec="islamic"><h3>دراسات إسلامية</h3><div class="row"><label>الكتاب / المادة<input data-p="islamic.book" placeholder="I Love Islam book 1"></label><label>الموضوع<input data-p="islamic.title"></label></div><label>اللي اتشرح (بلغة التقرير)<textarea data-p="islamic.text"></textarea></label></div>
+
+<div class="card"><h3>التقييمات</h3>${rrow('reading','القراءة')}${rrow('tajweed','التجويد')}${rrow('memo','الحفظ')}${rrow('rev','المراجعة')}${rrow('focus','التركيز والأدب')}<p style="font-size:13px;color:var(--soft);margin:6px 0 0">اللي تقييمه "بدون" مش هيظهر في التقرير.</p></div>
+
+<div class="card"><h3>الملاحظات (سطر لكل نقطة، بلغة التقرير)</h3><label>ما أحسن فيه<textarea data-p="well"></textarea></label><label>ما يحتاج إلى العمل عليه<textarea data-p="work"></textarea></label></div>
+
+<div class="card"><h3>الواجب</h3>
+<div class="row"><label>حفظ: السورة<select data-p="hw.memoSurah" data-num data-touch="memo">${surahOpts()}</select></label><label>حتى آية<input type="number" min="1" data-p="hw.memoAyah" data-num data-touch="memo"></label></div>
+<label>ملاحظة على الحفظ (اختياري)<input data-p="hw.memoNote"></label>
+<div class="row"><label>مراجعة: من سورة<select data-p="hw.revSurah" data-num data-touch="rev">${surahOpts()}</select></label><label>إلى سورة (اختياري)<select data-p="hw.revTo" data-num>${surahOpts()}</select></label></div>
+<label>ملاحظة على المراجعة (اختياري)<input data-p="hw.revNote"></label>
+<div class="row"><label>قراءة<input data-p="hw.reading"></label><label>تجويد<input data-p="hw.tajweed"></label></div>
+<label>دراسات إسلامية<input data-p="hw.islamic"></label>
+<div class="row"><label>الشيخ للاستماع<select data-p="sheikh"><option value="husary">الحصري</option><option value="mishary">مشاري العفاسي</option><option value="none">بدون صفحة استماع</option></select></label>
+<label class="chk" style="margin-top:22px"><input type="checkbox" data-pc="hw.tip">نصيحة الاستماع قبل الحفظ</label></div></div>
+
+<div class="card"><h3>صفحة التقدّم (بتتملي لوحدها، وتقدر تعدّلها)</h3>
+<div class="row"><label>الحفظ: السورة<select data-p="progress.memoSurah" data-num>${surahOpts()}</select></label><label>آية<input type="number" min="1" data-p="progress.memoAyah" data-num></label></div>
+<div class="row"><label>المراجعة وصلت لسورة<select data-p="progress.revDone" data-num>${surahOpts()}</select></label><label>رقم الدورة<input type="number" min="1" data-p="progress.revCycle" data-num></label></div>
+<label>القراءة (وصلنا فين)<input data-p="progress.reading"></label>
+<div class="row"><label>التجويد: اللي خلّصناه (سطر لكل قاعدة)<textarea data-p="progress.tajweedDone"></textarea></label><label>التجويد: الحالي<input data-p="progress.tajweedNow"></label></div>
+<label>الدراسات الإسلامية (سطر لكل كتاب، بالشكل: الكتاب | وصلنا فين)<textarea data-p="islamicLines" placeholder="I Love Islam 1 | Lesson 4: Prayer"></textarea></label></div>
+
+<div id="chg"></div>
+<div class="sticky"><button class="btn" data-act="saveRep">حفظ</button><button class="btn gold" data-act="savePdf">حفظ وتحميل PDF</button><button class="btn alt" data-act="dupLang">نسخة بلغة تانية</button></div>
+<h2>معاينة التقرير</h2><div class="pv" id="pv"></div>`, '#/student/'+st.id);
+
+  // fill inputs
+  R.islamicLines = (R.progress.islamic||[]).map(b=>`${b.title} | ${b.where||''}`).join('\n');
+  $$('[data-p]').forEach(el => { const v = getPath(R, el.dataset.p); el.value = v==null ? '' : v; });
+  $$('[data-pc]').forEach(el => { el.checked = getPath(R, el.dataset.pc) !== false && !!getPath(R, el.dataset.pc); });
+  $$('[data-did]').forEach(el => { el.checked = !!R.did[el.dataset.did]; });
+  const showSecs = () => { $$('[data-sec]').forEach(c => c.classList.toggle('hide', !R.did[c.dataset.sec])); };
+  const paintRates = () => $$('[data-rate]').forEach(b => $$('button',b).forEach(x => x.classList.toggle('on', Number(x.dataset.n)===(R.ratings[b.dataset.rate]||0) && Number(x.dataset.n)>0)));
+  const paintPhoto = () => { const img=$('#photoPrev'); const has=!!R.reading?.photo; img.classList.toggle('hide',!has); $('#photoDel').classList.toggle('hide',!has); if(has) img.src=R.reading.photo; };
+  showSecs(); paintRates(); paintPhoto(); refresh();
+
+  const root = app;
+  root.oninput = root.onchange = async ev => {
+    const el = ev.target;
+    if(el.id==='photoIn' && el.files[0]){ R.reading = R.reading||{}; R.reading.photo = await fileToDataURL(el.files[0], 1100, 'image/jpeg', .72); paintPhoto(); sync(); refresh(); return; }
+    if(el.dataset.did){ R.did[el.dataset.did] = el.checked; showSecs(); sync(); refresh(); return; }
+    if(el.dataset.pc){ setPath(R, el.dataset.pc, el.checked); refresh(); return; }
+    if(el.dataset.p){
+      let v = el.value; if(el.hasAttribute('data-num')) v = v==='' ? '' : Number(v);
+      if(el.dataset.touch) touched[el.dataset.touch] = true;
+      if(el.dataset.p==='islamicLines'){ R.islamicLines = v; R.progress.islamic = String(v).split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{ const [t,...w]=x.split('|'); const old=(ST.progress.islamic||[]).find(b=>b.title===t.trim()); return { title:t.trim(), where:w.join('|').trim(), date: old && old.where===w.join('|').trim() ? old.date : R.date }; }); refresh(); return; }
+      setPath(R, el.dataset.p, v);
+      if(/^(memo|rev|reading|tajweed|islamic|date)/.test(el.dataset.p)) sync();
+      refresh();
+    }
+  };
+  root.onclick = ev => {
+    const b = ev.target.closest('[data-rate] button'); if(b){ R.ratings[b.parentElement.dataset.rate] = Number(b.dataset.n); paintRates(); refresh(); return; }
+    if(ev.target.id==='photoDel'){ R.reading.photo=''; $('#photoIn').value=''; paintPhoto(); refresh(); }
+  };
+}
+
+// today's inputs → progress + default homework
+function sync(){
+  const P = R.progress, D = R.did;
+  if(D.memo && R.memo?.surah){ P.memoSurah = R.memo.surah; P.memoAyah = R.memo.ayah||''; P.memoDate = R.date; if(!touched.memo){ R.hw.memoSurah = R.memo.surah; R.hw.memoAyah = R.memo.ayah||''; } }
+  if(D.rev && R.rev?.from){ const to = Math.min(R.rev.from, R.rev.to || R.rev.from); P.revDone = to; P.revDate = R.date; if(!touched.rev) R.hw.revSurah = nextRev(to, P.memoSurah); }
+  if(D.reading){ if(R.reading?.text){ P.reading = R.reading.text; P.readingDate = R.date; } if(R.reading?.photo){ P.readingPhoto = R.reading.photo; P.readingDate = R.date; } }
+  if(D.tajweed && R.tajweed?.name){ P.tajweedNow = R.tajweed.name; P.tajweedDate = R.date; }
+  if(D.islamic && R.islamic?.title){ const arr = P.islamic = P.islamic||[]; const key = R.islamic.book || R.islamic.title; const e = arr.find(b=>b.title===key); const where = R.islamic.title; if(e){ e.where=where; e.date=R.date; } else arr.push({ title:key, where, date:R.date }); R.islamicLines = arr.map(b=>`${b.title} | ${b.where||''}`).join('\n'); }
+  // reflect into form
+  $$('[data-p^="progress."],[data-p^="hw."],[data-p="islamicLines"]').forEach(el => { const v=getPath(R, el.dataset.p); if(document.activeElement!==el) el.value = v==null?'':v; });
+}
+
+let rt; function refresh(){ clearTimeout(rt); rt = setTimeout(()=>{ renderPreview(); renderMeta(); }, 120); }
+function renderMeta(){
+  const prev = S.reports.filter(x=>x.studentId===ST.id && x.id!==R.id && (x.date||'')<=(R.date||'9999')).sort(sortDesc)[0];
+  const miss = missing(R, ST);
+  $('#warn').innerHTML = miss.length ? `<div class="box warn"><b>ناقص:</b><ul>${miss.map(x=>`<li>${x}</li>`).join('')}</ul></div>` : '';
+  $('#chg').innerHTML = `<div class="box info"><b>إيه اللي اتغيّر عن التقرير السابق:</b><ul>${changes(R, prev, ST).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;
+}
+function renderPreview(){
+  const ac = academyById(R.academyId);
+  const pages = derive(R, ST, ac, S.settings);
+  const pv = $('#pv'); if(!pv) return;
+  pv.innerHTML = pages.map(([id,html]) => `<div class="pvwrap">${html}</div>`).join('');
+  scalePreview();
+}
+function scalePreview(){ $$('.pvwrap').forEach(w => { const s = w.clientWidth/1920; const pg = $('.page', w); if(pg) pg.style.transform = `scale(${s})`; }); }
+window.addEventListener('resize', scalePreview);
+
+// ---------- save / pdf ----------
+async function saveReport(){
+  const st = ST;
+  const o = JSON.parse(JSON.stringify(R)); delete o.islamicLines;
+  if(!o.date) { toast('اكتب التاريخ'); return null; }
+  const saved = await store.put('reports', o); R.id = saved.id;
+  // update the student's current state from this report if it is their latest
+  const later = S.reports.some(x=>x.studentId===st.id && x.id!==saved.id && (x.date||'')>o.date);
+  if(!later){ const s2 = { ...st, progress: JSON.parse(JSON.stringify(o.progress)), level:Number(o.level), sheikh:o.sheikh }; await store.put('students', s2); }
+  await loadAll(); ST = studentById(st.id);
+  return saved;
+}
+function printPages(report, student){
+  const ac = academyById(report.academyId);
+  const pages = derive(report, student, ac, S.settings);
+  $('#printRoot').innerHTML = pages.map(p=>p[1]).join('');
+  const old = document.title;
+  document.title = `${student.name} - ${ac.short||ac.name} - ${fileDate(report.date)}${report.lang==='ar'&&student.lang==='both'?' (AR)':report.lang==='en'&&student.lang==='both'?' (EN)':''}`;
+  const done = () => { document.title = old; window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(()=>window.print(), 400);
+}
+
+// ---------- images ----------
+function fileToDataURL(file, maxW, type='image/jpeg', q=.8){
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => { const img = new Image(); img.onload = () => {
+      const k = Math.min(1, maxW/img.width), c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
+      const x = c.getContext('2d'); if(type==='image/jpeg'){ x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); } x.drawImage(img,0,0,c.width,c.height); res(c.toDataURL(type,q)); };
+      img.onerror = rej; img.src = fr.result; };
+    fr.onerror = rej; fr.readAsDataURL(file);
+  });
+}
+
+// ---------- global actions ----------
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-act]'); if(!b) return;
+  const act = b.dataset.act, id = b.dataset.id;
+  try {
+    if(act==='login') await store.signIn();
+    else if(act==='out'){ await store.signOut(); }
+    else if(act==='addStudent') studentForm(null, b.dataset.ac);
+    else if(act==='editStudent') studentForm(studentById(id));
+    else if(act==='editAcademy') academyForm(academyById(id));
+    else if(act==='saveSettings'){ await store.saveSettings({ teacherEn:$('#se_en').value.trim(), teacherAr:$('#se_ar').value.trim() }); await loadAll(); toast('اتحفظ'); }
+    else if(act==='backup'){ const blob = new Blob([JSON.stringify({ students:S.students, reports:S.reports, academies:S.academies.filter(a=>!a.builtin), settings:S.settings })], {type:'application/json'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `reports-backup-${today()}.json`; a.click(); }
+    else if(act==='saveRep'){ const s = await saveReport(); if(s){ toast('اتحفظ في السجل'); history.replaceState(null,'','#/report/'+s.id); } }
+    else if(act==='savePdf'){ const s = await saveReport(); if(s){ history.replaceState(null,'','#/report/'+s.id); toast('اتحفظ في السجل، وبيتجهز الـPDF…'); printPages(R, ST); } }
+    else if(act==='dupLang'){ const c = JSON.parse(JSON.stringify(R)); c.id=''; c.lang = R.lang==='ar'?'en':'ar'; delete c.islamicLines; editor(c, ST); toast('اتعملت نسخة بلغة '+(c.lang==='ar'?'العربي':'الإنجليزي')+'. اكتب النصوص الحرة بلغتها.'); }
+    else if(act==='pdf'){ const r = S.reports.find(x=>x.id===id); printPages(r, studentById(r.studentId)); }
+    else if(act==='delrep'){ if(confirm('حذف التقرير ده من السجل؟')){ await store.del('reports', id); await loadAll(); route(); } }
+  } catch(e){ console.error(e); toast('حصلت مشكلة: '+(e.message||e)); }
+});
+
+document.addEventListener('change', async ev => {
+  if(ev.target.id!=='impIn' || !ev.target.files[0]) return;
+  try{ const j = JSON.parse(await ev.target.files[0].text()); let n=0;
+    for(const st of (j.students||[])){ await store.put('students', st); n++; }
+    for(const rp of (j.reports||[])){ await store.put('reports', rp); }
+    await loadAll(); toast('تم استيراد '+n+' طالب'); route();
+  }catch(e){ toast('الملف غير صالح'); }
+});
+// ---------- boot ----------
+store.init(async u => {
+  S.user = u;
+  if(u){ try{ await loadAll(); }catch(e){ console.error(e); toast('تعذّر تحميل البيانات: '+e.message); } }
+  route();
+}).catch(e => { app.innerHTML = `<div class="wrap"><div class="box warn">تعذّر تشغيل Firebase: ${esc(e.message)}</div></div>`; });
