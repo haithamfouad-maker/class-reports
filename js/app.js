@@ -61,16 +61,29 @@ function home(){
 }
 
 // ---------- academy ----------
+const norm = x => String(x||'').toLowerCase().replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/[ىئ]/g,'ي').replace(/ؤ/g,'و').trim();
 function academyPage(id){
   if(id==='new') return academyForm();
   const a = academyById(id); if(!a) return home();
   const studs = S.students.filter(s=>s.academyId===id).sort((x,y)=>x.name.localeCompare(y.name));
-  const rows = studs.map(s=>{
-    const last = S.reports.filter(r=>r.studentId===s.id).sort(sortDesc)[0];
-    return `<div class="item"><div class="grow"><a href="#/student/${s.id}"><b>${esc(s.name)}</b></a>${s.nameAr?` <span style="color:var(--soft)">${esc(s.nameAr)}</span>`:''}<small>${last?'آخر تقرير: '+fmtDate(last.date,false):'لا تقارير بعد'}</small></div><a class="btn sm" href="#/new/${s.id}">تقرير جديد</a></div>`;
-  }).join('') || '<p style="color:var(--soft)">لسه مفيش طلاب. أضف أول طالب.</p>';
-  const reps = S.reports.filter(r=>r.academyId===id).sort(sortDesc).slice(0,30).map(r=>`<div class="item"><div class="grow"><b>${esc(studentById(r.studentId)?.name||'—')}</b><small>${fmtDate(r.date,false)} · ${r.lang==='ar'?'عربي':'English'}</small></div><a class="btn alt sm" href="#/report/${r.id}">فتح</a><button class="btn sm" data-act="pdf" data-id="${r.id}">PDF</button></div>`).join('') || '<p style="color:var(--soft)">لا يوجد سجل.</p>';
-  shell(a.nameAr||a.name, `<div class="row" style="margin-bottom:8px"><button class="btn" data-act="addStudent" data-ac="${id}">＋ طالب جديد</button>${a.builtin?'':`<button class="btn alt" data-act="editAcademy" data-id="${id}">تعديل الأكاديمية</button>`}</div><h2>الطلاب</h2><div class="card list">${rows}</div><h2>سجل التقارير</h2><div class="card list">${reps}</div>`, '#/');
+  const stuRows = q => {
+    const n = norm(q);
+    const list = n ? studs.filter(s => norm(s.name).includes(n) || norm(s.nameAr).includes(n)) : studs;
+    return list.map(s=>{
+      const last = S.reports.filter(r=>r.studentId===s.id).sort(sortDesc)[0];
+      return `<div class="item"><div class="grow"><a href="#/student/${s.id}"><b>${esc(s.name)}</b></a>${s.nameAr?` <span style="color:var(--soft)">${esc(s.nameAr)}</span>`:''}<small>${last?'آخر تقرير: '+fmtDate(last.date,false):'لا تقارير بعد'}</small></div><a class="btn sm" href="#/new/${s.id}">تقرير جديد</a></div>`;
+    }).join('') || (n ? '<p style="color:var(--soft)">مفيش طالب بالاسم ده.</p>' : '<p style="color:var(--soft)">لسه مفيش طلاب. أضف أول طالب.</p>');
+  };
+  const allReps = S.reports.filter(r=>r.academyId===id).sort(sortDesc);
+  const repRows = q => {
+    const n = norm(q);
+    const list = n ? allReps.filter(r => { const s = studentById(r.studentId); return s && (norm(s.name).includes(n) || norm(s.nameAr).includes(n)); }) : allReps.slice(0,30);
+    return list.map(r=>`<div class="item"><div class="grow"><b>${esc(studentById(r.studentId)?.name||'—')}</b><small>${fmtDate(r.date,false)} · ${r.lang==='ar'?'عربي':'English'}</small></div><a class="btn alt sm" href="#/report/${r.id}">فتح</a><button class="btn sm" data-act="pdf" data-id="${r.id}">PDF</button></div>`).join('') || '<p style="color:var(--soft)">لا يوجد سجل.</p>';
+  };
+  shell(a.nameAr||a.name, `<div class="row" style="margin-bottom:8px"><button class="btn" data-act="addStudent" data-ac="${id}">＋ طالب جديد</button>${a.builtin?'':`<button class="btn alt" data-act="editAcademy" data-id="${id}">تعديل الأكاديمية</button>`}</div>
+<input id="stuSearch" type="search" placeholder="🔍 ابحث باسم الطالب أو الطالبة" autocomplete="off" style="width:100%;margin:6px 0 4px">
+<h2>الطلاب</h2><div class="card list" id="stuList">${stuRows('')}</div><h2>سجل التقارير</h2><div class="card list" id="repList">${repRows('')}</div>`, '#/');
+  $('#stuSearch').oninput = e => { $('#stuList').innerHTML = stuRows(e.target.value); $('#repList').innerHTML = repRows(e.target.value); };
 }
 function academyForm(a){
   a = a || { id:'', name:'', nameAr:'', lang:'en', color:'#2F5D50' };
