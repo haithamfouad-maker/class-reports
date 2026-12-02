@@ -74,3 +74,4 @@ a.btn{text-decoration:none;display:inline-block}
 .hint{font-size:13px;color:var(--soft);margin:-4px 0 10px;line-height:1.6}
 #stuSearch{padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);box-sizing:border-box}
 .prevbox summary{cursor:pointer;font-size:16px}.prevbox[open] summary{margin-bottom:4px}
+.sp{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);box-sizing:border-box}

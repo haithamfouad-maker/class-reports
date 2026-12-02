@@ -16,6 +16,9 @@ const surahOpts = sel => '<option value="">—</option>' + SURAHS.map((s,i)=>`<o
 const academyById = id => S.academies.find(a=>a.id===id);
 const studentById = id => S.students.find(s=>s.id===id);
 const sortDesc = (a,b) => (b.date||'').localeCompare(a.date||'') || (b.updatedAt||0)-(a.updatedAt||0);
+const totAy = n => (SURAHS[n-1] ? SURAHS[n-1][2] : 0);
+// لو الحفظ وصل آخر آية في السورة، المقترح للواجب هو السورة اللي بعدها (النزول ناحية الفاتحة)
+const nextMemo = (surah, ayah) => (surah && ayah && Number(ayah) >= totAy(surah) && surah > 1) ? { surah: surah-1, ayah: '' } : { surah: surah||'', ayah: ayah||'' };
 const nextRev = (done, memo) => { if(!done) return 114; const n = done-1; return (memo && n < memo) ? 114 : n; };
 
 async function loadAll(){
@@ -141,7 +144,7 @@ function studentPage(id){
   const reps = S.reports.filter(r=>r.studentId===id).sort(sortDesc).map(r=>`<div class="item"><div class="grow"><b>${fmtDate(r.date,false)}</b> <span class="pill">${r.lang==='ar'?'عربي':'English'}</span></div><a class="btn alt sm" href="#/report/${r.id}">فتح / تعديل</a><button class="btn sm" data-act="pdf" data-id="${r.id}">PDF</button><button class="btn red sm" data-act="delrep" data-id="${r.id}">حذف</button></div>`).join('') || '<p style="color:var(--soft)">لا تقارير بعد.</p>';
   const P = st.progress||{};
   const lines = [];
-  if(P.memoSurah) lines.push(`الحفظ: ${SURAHS[P.memoSurah-1][1]}${P.memoAyah?' آية '+P.memoAyah:''}`);
+  if(P.memoSurah) lines.push(`الحفظ: ${SURAHS[P.memoSurah-1][1]}${P.memoAyah?(Number(P.memoAyah)>=totAy(P.memoSurah)?' (كاملة)':' آية '+P.memoAyah):''}`);
   if(P.revDone) lines.push(`المراجعة وصلت: ${SURAHS[P.revDone-1][1]}`);
   if(P.reading) lines.push(`القراءة: ${P.reading}`);
   if(P.tajweedNow) lines.push(`التجويد: ${P.tajweedNow}`);
@@ -180,7 +183,7 @@ function blankReport(st, prevReport){
     did:{ memo:!!tr.memo, rev:!!tr.rev, reading:!!tr.reading, tajweed:false, islamic:false },
     memo:{}, rev:{}, reading:{}, tajweed:{ pdf:true }, islamic:{},
     ratings:{ reading:0, tajweed:0, memo:0, rev:0, focus:0 }, rnotes:{}, well:'', work:'',
-    hw:{ memoSurah:tr.memo?(P.memoSurah||''):'', memoAyah:tr.memo?(P.memoAyah||''):'', revSurah:tr.rev?(nextRev(P.revDone,P.memoSurah)||''):'', tip:!!(tr.memo||tr.rev) },
+    hw:{ memoSurah:tr.memo?nextMemo(P.memoSurah,P.memoAyah).surah:'', memoAyah:tr.memo?nextMemo(P.memoSurah,P.memoAyah).ayah:'', revSurah:tr.rev?(nextRev(P.revDone,P.memoSurah)||''):'', tip:!!(tr.memo||tr.rev) },
     sheikh: st.sheikh || 'husary', progress:P
   };
 }
@@ -239,7 +242,7 @@ ${prevBox(prev)}
 <div class="card"><h3>إيه اللي عملناه النهارده؟</h3><p class="hint">علّم على الأقسام اللي اتعملت في الحصة بس، والباقي مش هيظهر في التقرير.</p>
 <label class="chk"><input type="checkbox" data-did="memo">حفظ</label><label class="chk"><input type="checkbox" data-did="rev">مراجعة</label><label class="chk"><input type="checkbox" data-did="reading">قراءة</label><label class="chk"><input type="checkbox" data-did="tajweed">تجويد</label><label class="chk"><input type="checkbox" data-did="islamic">دراسات إسلامية</label></div>
 
-<div class="card" data-sec="memo"><h3>الحفظ</h3><p class="hint">اكتب هنا الحفظ الجديد اللي سمّعه الطالب النهارده: السورة وآخر آية وصلها.</p><div class="row"><label>السورة<select data-p="memo.surah" data-num>${surahOpts()}</select></label><label>حتى آية<input type="number" min="1" data-p="memo.ayah" data-num></label></div><div id="mxBox"></div><button class="btn alt sm" type="button" id="mxAdd">+ إضافة سورة حفظ أخرى</button>
+<div class="card" data-sec="memo"><h3>الحفظ</h3><p class="hint">اكتب هنا الحفظ الجديد اللي سمّعه الطالب النهارده: السورة وآخر آية وصلها.</p><div class="row"><label>السورة<select data-p="memo.surah" data-num>${surahOpts()}</select></label><div><label>حتى آية<input type="number" min="1" data-p="memo.ayah" data-num></label><label class="chk" style="margin-top:6px"><input type="checkbox" data-full="memo">السورة كاملة</label></div></div><div id="mxBox"></div><button class="btn alt sm" type="button" id="mxAdd">+ إضافة سورة حفظ أخرى</button>
 <label>ملاحظة قصيرة (اختياري)<input data-p="memo.note"></label></div>
 
 <div class="card" data-sec="rev"><h3>المراجعة</h3><p class="hint">اكتب هنا اللي راجعه الطالب النهارده: من أي سورة لأي سورة.</p><div class="row"><label>من سورة<select data-p="rev.from" data-num>${surahOpts()}</select></label><label>إلى سورة<select data-p="rev.to" data-num>${surahOpts()}</select></label></div>
@@ -263,7 +266,7 @@ ${prevBox(prev)}
 <div class="card"><h3>الملاحظات (سطر لكل نقطة، بلغة التقرير)</h3><label>ما أحسن فيه<textarea data-p="well"></textarea></label><label>ما يحتاج إلى العمل عليه<textarea data-p="work"></textarea></label></div>
 
 <div class="card"><h3>الواجب</h3><p class="hint">اللي الطالب هيذاكره قبل الحصة الجاية. بيتملي تلقائي من الحفظ والمراجعة، وتقدر تعدّله.</p>
-<div class="row"><label>حفظ: السورة<select data-p="hw.memoSurah" data-num data-touch="memo">${surahOpts()}</select></label><label>حتى آية<input type="number" min="1" data-p="hw.memoAyah" data-num data-touch="memo"></label></div>
+<div class="row"><label>حفظ: السورة<select data-p="hw.memoSurah" data-num data-touch="memo">${surahOpts()}</select></label><div><label>حتى آية<input type="number" min="1" data-p="hw.memoAyah" data-num data-touch="memo"></label><label class="chk" style="margin-top:6px"><input type="checkbox" data-full="hw">السورة كاملة</label></div></div>
 <div id="hmBox"></div><button class="btn alt sm" type="button" id="hmAdd">+ إضافة سورة حفظ أخرى</button>
 <label>ملاحظة على الحفظ (اختياري)<input data-p="hw.memoNote"></label>
 <div class="row"><label>مراجعة: من سورة<select data-p="hw.revSurah" data-num data-touch="rev">${surahOpts()}</select></label><label>إلى سورة (اختياري)<select data-p="hw.revTo" data-num>${surahOpts()}</select></label></div>
@@ -295,16 +298,29 @@ ${prevBox(prev)}
   const paintPhoto = () => { const img=$('#photoPrev'); const has=!!R.reading?.photo; img.classList.toggle('hide',!has); $('#photoDel').classList.toggle('hide',!has); if(has) img.src=R.reading.photo; };
   R.hw = R.hw || {}; R.hw.revExtra = R.hw.revExtra || []; R.hw.memoExtra = R.hw.memoExtra || [];
   R.memo = R.memo || {}; R.memo.extra = R.memo.extra || []; R.reading = R.reading || {}; R.reading.items = R.reading.items || [];
-  const memoRows = (arr, k) => arr.map((x,i)=>`<div class="row" style="align-items:end"><label>حفظ: السورة<select data-${k}="${i}.surah" data-num>${surahOpts(x.surah)}</select></label><label>حتى آية<input type="number" min="1" data-${k}="${i}.ayah" data-num value="${esc(x.ayah||'')}"></label><button class="btn red sm" type="button" data-${k}del="${i}">حذف</button></div>`).join('');
-  const paintMx = () => { $('#mxBox').innerHTML = memoRows(R.memo.extra,'mx'); };
-  const paintHm = () => { $('#hmBox').innerHTML = memoRows(R.hw.memoExtra,'hm'); };
+  const memoRows = (arr, k) => arr.map((x,i)=>`<div class="row" style="align-items:end"><label>حفظ: السورة<select data-${k}="${i}.surah" data-num>${surahOpts(x.surah)}</select></label><div><label>حتى آية<input type="number" min="1" data-${k}="${i}.ayah" data-num value="${esc(x.ayah||'')}"></label><label class="chk" style="margin-top:6px"><input type="checkbox" data-full="${k}:${i}">السورة كاملة</label></div><button class="btn red sm" type="button" data-${k}del="${i}">حذف</button></div>`).join('');
+  const fullEntry = key => { const [k,i] = key.split(':');
+    if(k==='memo') return { o:R.memo, sk:'surah', ak:'ayah', inp:'[data-p="memo.ayah"]' };
+    if(k==='hw') return { o:R.hw, sk:'memoSurah', ak:'memoAyah', inp:'[data-p="hw.memoAyah"]' };
+    if(k==='mx') return { o:R.memo.extra[i], sk:'surah', ak:'ayah', inp:`[data-mx="${i}.ayah"]` };
+    if(k==='hm') return { o:R.hw.memoExtra[i], sk:'surah', ak:'ayah', inp:`[data-hm="${i}.ayah"]` };
+  };
+  const paintFull = () => $$('[data-full]').forEach(cb => { const e = fullEntry(cb.dataset.full); cb.checked = !!(e && e.o && e.o[e.sk] && e.o[e.ak] !== '' && e.o[e.ak] != null && Number(e.o[e.ak]) >= totAy(e.o[e.sk])); });
+  const paintMx = () => { $('#mxBox').innerHTML = memoRows(R.memo.extra,'mx'); paintFull(); };
+  const paintHm = () => { $('#hmBox').innerHTML = memoRows(R.hw.memoExtra,'hm'); paintFull(); };
   const paintRi = () => { $('#riBox').innerHTML = R.reading.items.map((x,i)=>`<div class="row" style="align-items:end"><label>النوع<select data-ri="${i}.type"><option value="text" ${x.type!=='surah'?'selected':''}>قراءة عادية (كتيب/صفحة)</option><option value="surah" ${x.type==='surah'?'selected':''}>سورة من القرآن</option></select></label>${x.type==='surah' ? `<label>السورة<select data-ri="${i}.surah" data-num>${surahOpts(x.surah)}</select></label><label>الآيات (اختياري)<input data-ri="${i}.ayahs" placeholder="مثال: 1-10" value="${esc(x.ayahs||'')}"></label>` : `<label>إيه اللي قريناه<input data-ri="${i}.text" placeholder="مثال: Iqraa’ book 6, page 15" value="${esc(x.text||'')}"></label>`}<button class="btn red sm" type="button" data-ridel="${i}">حذف</button></div>`).join(''); };
   const paintRx = () => { $('#rxBox').innerHTML = R.hw.revExtra.map((x,i)=>`<div class="row" style="align-items:end"><label>مراجعة: من سورة<select data-rx="${i}.from" data-num>${surahOpts(x.from)}</select></label><label>إلى سورة (اختياري)<select data-rx="${i}.to" data-num>${surahOpts(x.to)}</select></label><button class="btn red sm" type="button" data-rxdel="${i}">حذف</button></div>`).join(''); };
-  showSecs(); paintRates(); paintPhoto(); paintRx(); paintMx(); paintHm(); paintRi(); refresh();
+  showSecs(); paintRates(); paintPhoto(); paintRx(); paintMx(); paintHm(); paintRi(); paintFull(); refresh();
+  app.addEventListener('input', () => setTimeout(paintFull,0)); app.addEventListener('change', () => setTimeout(paintFull,0));
 
   const root = app;
   root.oninput = root.onchange = async ev => {
     const el = ev.target;
+    if(el.dataset.full){ const e = fullEntry(el.dataset.full); if(!e || !e.o) return;
+      if(el.checked){ if(!e.o[e.sk]){ toast('اختار السورة الأول'); el.checked = false; return; } e.o[e.ak] = totAy(e.o[e.sk]); } else { e.o[e.ak] = ''; }
+      const ai = $(e.inp); if(ai) ai.value = e.o[e.ak];
+      if(el.dataset.full==='hw') touched.memo = true; else sync();
+      refresh(); return; }
     if(el.id==='photoIn' && el.files[0]){ R.reading = R.reading||{}; R.reading.photo = await fileToDataURL(el.files[0], 1100, 'image/jpeg', .72); paintPhoto(); sync(); refresh(); return; }
     for(const [k,get] of [['mx',()=>R.memo.extra],['hm',()=>R.hw.memoExtra],['ri',()=>R.reading.items]]){
       if(el.dataset[k]!==undefined){ const [i,f] = el.dataset[k].split('.'); const row = get()[i]; row[f] = el.hasAttribute('data-num') ? (el.value===''?'':Number(el.value)) : el.value;
@@ -341,7 +357,7 @@ ${prevBox(prev)}
 function sync(){
   const P = R.progress, D = R.did;
   const mAll = [{surah:R.memo?.surah, ayah:R.memo?.ayah}, ...(R.memo?.extra||[])].filter(x=>x && x.surah); const mLast = mAll.at(-1);
-  if(D.memo && mLast){ P.memoSurah = mLast.surah; P.memoAyah = mLast.ayah||''; P.memoDate = R.date; if(!touched.memo){ R.hw.memoSurah = mLast.surah; R.hw.memoAyah = mLast.ayah||''; } }
+  if(D.memo && mLast){ P.memoSurah = mLast.surah; P.memoAyah = mLast.ayah||''; P.memoDate = R.date; if(!touched.memo){ const nm = nextMemo(mLast.surah, mLast.ayah); R.hw.memoSurah = nm.surah; R.hw.memoAyah = nm.ayah; } }
   if(D.rev && R.rev?.from){ const to = Math.min(R.rev.from, R.rev.to || R.rev.from); P.revDone = to; P.revDate = R.date; if(!touched.rev) R.hw.revSurah = nextRev(to, P.memoSurah); }
   if(D.reading){ const lastTxt = (R.reading?.items||[]).filter(x=>x && x.type!=='surah' && x.text).at(-1); if(lastTxt){ P.reading = lastTxt.text; P.readingDate = R.date; } else if(R.reading?.text){ P.reading = R.reading.text; P.readingDate = R.date; } if(R.reading?.photo){ P.readingPhoto = R.reading.photo; P.readingDate = R.date; } }
   if(D.tajweed && R.tajweed?.name){ P.tajweedNow = R.tajweed.name; P.tajweedDate = R.date; }
@@ -433,6 +449,46 @@ document.addEventListener('change', async ev => {
     await loadAll(); toast('تم استيراد '+n+' طالب'); route();
   }catch(e){ toast('الملف غير صالح'); }
 });
+// ---------- بحث بالكتابة في خانات السور ----------
+(function surahSearch(){
+  const norm2 = x => String(x||'').toLowerCase().replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/[ىئ]/g,'ي').replace(/ؤ/g,'و').replace(/[\s\-_'’]/g,'');
+  let dl = null;
+  const ensureList = () => {
+    if(dl) return dl;
+    dl = document.createElement('datalist'); dl.id = 'surahList';
+    dl.innerHTML = SURAHS.map((x,i)=>`<option value="${esc(`${i+1} · ${x[0]} — ${x[1]}`)}"></option>`).join('');
+    document.body.appendChild(dl); return dl;
+  };
+  const vdesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+  const enhance = sel => {
+    sel.dataset.enh = '1'; ensureList();
+    const txt = document.createElement('input');
+    txt.type = 'text'; txt.className = 'sp'; txt.setAttribute('list','surahList'); txt.autocomplete = 'off';
+    txt.placeholder = 'اكتب اسم السورة (عربي أو English) أو رقمها';
+    const show = () => { const o = sel.selectedOptions[0]; txt.value = (o && o.value) ? o.text : ''; };
+    sel.parentNode.insertBefore(txt, sel); sel.style.display = 'none';
+    Object.defineProperty(sel, 'value', { get(){ return vdesc.get.call(sel); }, set(v){ vdesc.set.call(sel, v); show(); }, configurable:true });
+    sel.addEventListener('change', show);
+    const pick = () => {
+      const q = txt.value.trim();
+      let hit = null;
+      if(!q) hit = sel.options[0];
+      else {
+        hit = [...sel.options].find(o => o.text === q);
+        if(!hit && /^\d{1,3}$/.test(q)) hit = [...sel.options].find(o => o.value === String(Number(q)));
+        if(!hit){ const nq = norm2(q); const m = [...sel.options].filter(o => o.value && norm2(o.text).includes(nq)); if(m.length===1) hit = m[0]; }
+      }
+      if(hit){ if(vdesc.get.call(sel) !== hit.value){ vdesc.set.call(sel, hit.value); sel.dispatchEvent(new Event('change',{bubbles:true})); } }
+      show();
+    };
+    txt.addEventListener('change', pick);
+    txt.addEventListener('focus', () => txt.select());
+    show();
+  };
+  const scan = () => document.querySelectorAll('select:not([data-enh])').forEach(sel => { if(sel.options.length===115 && sel.options[0].value==='') enhance(sel); });
+  new MutationObserver(scan).observe(document.body, { childList:true, subtree:true });
+  scan();
+})();
 // ---------- حذف الصور القديمة (أكتر من 3 شهور) ----------
 const PHOTO_DAYS = 90;
 async function purgeOldPhotos(){

@@ -26,6 +26,8 @@ export function derive(report, student, academy, settings){
   const P = report.progress || {};
   const logoDark = T.logoDark, logoLight = T.logoLight;
   const sn = n => sname(n, ar);
+  const isFull = x => !!(x && x.surah && x.ayah && SURAHS[x.surah-1] && Number(x.ayah) >= SURAHS[x.surah-1][2]);
+  const ayTxt = x => isFull(x) ? t(' (كاملة)',' (complete)') : (x.ayah ? t('، حتى الآية '+x.ayah, ', up to ayah '+x.ayah) : '');
   const ss = n => sshort(n, ar);
 
   // ---------- small helpers ----------
@@ -121,7 +123,7 @@ ${now?`<p style="font-size:24px;font-weight:700;color:${academy.theme==='hafizoo
     const cs = [];
     const mEntries = [{surah:report.memo?.surah, ayah:report.memo?.ayah}, ...(report.memo?.extra||[])].filter(x=>x && x.surah);
     if(D.memo && mEntries.length){
-      const m = report.memo; const its = mEntries.map(x=>`<b>${esc(sn(x.surah))}${x.ayah?esc(t('، حتى الآية '+x.ayah, ', up to ayah '+x.ayah)):''}</b>`);
+      const m = report.memo; const its = mEntries.map(x=>`<b>${esc(sn(x.surah))}${esc(ayTxt(x))}</b>`);
       if(m.note) its.push(nl(m.note));
       cs.push(card(t('الحفظ','Memorization'), its));
     }
@@ -188,7 +190,7 @@ ${r.rule?`<div style="background:${T.card};border:2px solid ${T.line};border-rad
   const hcards = [];
   const hc = (lab, task, det) => `<div style="flex:1;min-width:380px;display:flex;flex-direction:column;gap:16px;background:${T.card};border:2px solid ${T.line};border-radius:${T.radius}px;padding:40px 44px"><p style="font-size:24px;font-weight:700;${ar?'':'letter-spacing:3px;'}color:${T.accInk}">${esc(lab)}</p><h3 style="font-family:${HEAD};font-size:${ar?46:40}px;font-weight:${ar?700:T.hw};line-height:1.3;color:${T.ink}">${Array.isArray(task)?task.map(esc).join('<br>'):esc(task)}</h3>${det?p(nl(det),26,`color:${T.soft}`):''}</div>`;
   const up = x => ar ? x : x.toUpperCase();
-  { const ml = [{surah:H.memoSurah, ayah:H.memoAyah}, ...(H.memoExtra||[])].filter(x=>x && x.surah).map(x=>t(`${sn(x.surah)}${x.ayah?'، حتى الآية '+x.ayah:''}`, `${sn(x.surah)}${x.ayah?', up to ayah '+x.ayah:''}`));
+  { const ml = [{surah:H.memoSurah, ayah:H.memoAyah}, ...(H.memoExtra||[])].filter(x=>x && x.surah).map(x=>`${sn(x.surah)}${ayTxt(x)}`);
     if(ml.length) hcards.push(hc(up(t('حفظ جديد','New memorization')), ml, H.memoNote)); }
   { const rg = [{from:H.revSurah,to:H.revTo}, ...(H.revExtra||[])].filter(x=>x && x.from).map(x=>{ const to=x.to||x.from; return (x.from===to) ? t(`${sn(x.from)}`, `${sn(x.from)}`) : t(`من ${sn(x.from)} إلى ${sn(to)}`, `From ${sn(x.from)} to ${sn(to)}`); });
     if(rg.length){ if(rg.length===1 && !(H.revExtra||[]).length && H.revSurah && !(H.revTo&&H.revTo!==H.revSurah)) rg[0]=t(`من ${sn(H.revSurah)}`, `From ${sn(H.revSurah)}`); hcards.push(hc(up(t('مراجعة','Revision')), rg, H.revNote)); } }
@@ -215,7 +217,7 @@ ${r.rule?`<div style="background:${T.card};border:2px solid ${T.line};border-rad
 <p style="width:270px;flex:none;font-size:24px;color:${T.soft};text-align:${ar?'left':'right'}">${last?esc(t('آخر مرة: ','Last: ')+last):''}</p></div>`;
   const prows = [];
   if(tr.memo && P.memoSurah){
-    prows.push(prow(t('الحفظ','Memorization'), esc(`${sn(P.memoSurah)}${P.memoAyah?t('، حتى الآية '+P.memoAyah, ' up to ayah '+P.memoAyah):''}`), esc(t(`من سورة الناس إلى ${sn(P.memoSurah)}`, `From An-Nas to ${sn(P.memoSurah)}`)), dateShort(P.memoDate)));
+    prows.push(prow(t('الحفظ','Memorization'), esc(`${sn(P.memoSurah)}${ayTxt({surah:P.memoSurah, ayah:P.memoAyah})}`), esc(t(`من سورة الناس إلى ${sn(P.memoSurah)}`, `From An-Nas to ${sn(P.memoSurah)}`)), dateShort(P.memoDate)));
   }
   if(tr.rev && P.revDone){
     const ms = P.memoSurah || 78;
