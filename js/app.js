@@ -170,7 +170,7 @@ function blankReport(st, prevReport){
     // التقرير الجديد يبدأ نسخة من آخر تقرير للطالب (من غير الصورة)، وتعدّل عليه
     const c = JSON.parse(JSON.stringify(prevReport));
     c.id = ''; c.date = today(); c.updatedAt = undefined; delete c.updatedAt;
-    if(c.reading) c.reading.photo = '';
+    if(c.reading){ c.reading.photo = ''; c.reading.photos = []; }
     c.studentId = st.id; c.academyId = st.academyId; c.progress = P;
     c.sheikh = st.sheikh || c.sheikh; c.level = st.level || c.level;
     c.did = c.did || {}; c.rnotes = c.rnotes || {}; c.ratings = c.ratings || { reading:0, tajweed:0, memo:0, rev:0, focus:0 };
@@ -252,7 +252,7 @@ ${prevBox(prev)}
 <div class="card" data-sec="reading"><h3>القراءة</h3><p class="hint">اكتب هنا اللي قرأه الطالب النهارده في كتاب القراءة أو المصحف: الصفحة أو السورة.</p><label>إيه اللي قريناه (صفحة/سورة/كتاب)<input data-p="reading.text" placeholder="مثال: Iqraa’ book 6, page 15"></label>
 <div id="riBox"></div><button class="btn alt sm" type="button" id="riAdd">+ إضافة قراءة أخرى (سورة أو قراءة عادية)</button>
 <label>القاعدة اللي اتدرّبنا عليها (اختياري)<textarea data-p="reading.rule"></textarea></label>
-<label>صورة الصفحة (بتتمسح تلقائيًا بعد 3 شهور من تاريخ التقرير)<input type="file" accept="image/*" id="photoIn"></label><img id="photoPrev" class="photo-prev hide" alt=""><button class="btn red sm hide" id="photoDel" type="button">شيل الصورة</button></div>
+<label>صور الصفحات (لحد 4 صور، بتتمسح تلقائيًا بعد 3 شهور من تاريخ التقرير)<input type="file" accept="image/*" id="photoIn" multiple></label><div id="photoGrid" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"></div></div>
 
 <div class="card" data-sec="tajweed"><h3>تجويد</h3><p class="hint">اكتب هنا القاعدة اللي اتشرحت النهارده وملخصها.</p><label>اسم القاعدة<input data-p="tajweed.name" placeholder="مثال: Izhar Halqi"></label>
 <label>ملخص في سطرين أو تلاتة (بلغة التقرير)<textarea data-p="tajweed.summary"></textarea></label>
@@ -295,7 +295,9 @@ ${prevBox(prev)}
   $$('[data-did]').forEach(el => { el.checked = !!R.did[el.dataset.did]; });
   const showSecs = () => { $$('[data-sec]').forEach(c => c.classList.toggle('hide', !R.did[c.dataset.sec])); };
   const paintRates = () => $$('[data-rate]').forEach(b => $$('button',b).forEach(x => x.classList.toggle('on', Number(x.dataset.n)===(R.ratings[b.dataset.rate]||0) && Number(x.dataset.n)>0)));
-  const paintPhoto = () => { const img=$('#photoPrev'); const has=!!R.reading?.photo; img.classList.toggle('hide',!has); $('#photoDel').classList.toggle('hide',!has); if(has) img.src=R.reading.photo; };
+  R.reading = R.reading || {}; R.reading.photos = R.reading.photos || (R.reading.photo ? [R.reading.photo] : []);
+  const setPhotos = arr => { R.reading.photos = arr; R.reading.photo = arr[0] || ''; };
+  const paintPhoto = () => { $('#photoGrid').innerHTML = R.reading.photos.map((u,i)=>`<div style="position:relative"><img src="${u}" alt="" class="photo-prev" style="margin:0"><button type="button" data-phdel="${i}" style="position:absolute;top:2px;inset-inline-end:2px;border:0;border-radius:50%;width:24px;height:24px;background:#b3261e;color:#fff;cursor:pointer">×</button></div>`).join(''); };
   R.hw = R.hw || {}; R.hw.revExtra = R.hw.revExtra || []; R.hw.memoExtra = R.hw.memoExtra || [];
   R.memo = R.memo || {}; R.memo.extra = R.memo.extra || []; R.reading = R.reading || {}; R.reading.items = R.reading.items || [];
   const memoRows = (arr, k) => arr.map((x,i)=>`<div class="row" style="align-items:end"><label>حفظ: السورة<select data-${k}="${i}.surah" data-num>${surahOpts(x.surah)}</select></label><div><label>حتى آية<input type="number" min="1" data-${k}="${i}.ayah" data-num value="${esc(x.ayah||'')}"></label><label class="chk" style="margin-top:6px"><input type="checkbox" data-full="${k}:${i}">السورة كاملة</label></div><button class="btn red sm" type="button" data-${k}del="${i}">حذف</button></div>`).join('');
@@ -321,7 +323,10 @@ ${prevBox(prev)}
       const ai = $(e.inp); if(ai) ai.value = e.o[e.ak];
       if(el.dataset.full==='hw') touched.memo = true; else sync();
       refresh(); return; }
-    if(el.id==='photoIn' && el.files[0]){ R.reading = R.reading||{}; R.reading.photo = await fileToDataURL(el.files[0], 1100, 'image/jpeg', .72); paintPhoto(); sync(); refresh(); return; }
+    if(el.id==='photoIn' && el.files.length){
+      const arr = [...R.reading.photos]; let skipped = 0;
+      for(const f of el.files){ if(arr.length >= 4){ skipped++; continue; } arr.push(await fileToDataURL(f, 900, 'image/jpeg', .66)); }
+      el.value = ''; setPhotos(arr); paintPhoto(); sync(); refresh(); if(skipped) toast('الحد الأقصى 4 صور'); return; }
     for(const [k,get] of [['mx',()=>R.memo.extra],['hm',()=>R.hw.memoExtra],['ri',()=>R.reading.items]]){
       if(el.dataset[k]!==undefined){ const [i,f] = el.dataset[k].split('.'); const row = get()[i]; row[f] = el.hasAttribute('data-num') ? (el.value===''?'':Number(el.value)) : el.value;
         if(k==='ri' && f==='type'){ paintRi(); } if(k==='mx'||k==='ri') sync(); refresh(); return; }
@@ -349,7 +354,7 @@ ${prevBox(prev)}
     }
     if(ev.target.id==='rxAdd'){ R.hw.revExtra.push({from:'',to:''}); paintRx(); refresh(); return; }
     if(ev.target.dataset.rxdel!==undefined){ R.hw.revExtra.splice(Number(ev.target.dataset.rxdel),1); paintRx(); refresh(); return; }
-    if(ev.target.id==='photoDel'){ R.reading.photo=''; $('#photoIn').value=''; paintPhoto(); refresh(); }
+    if(ev.target.dataset.phdel!==undefined){ const arr = [...R.reading.photos]; arr.splice(Number(ev.target.dataset.phdel),1); setPhotos(arr); paintPhoto(); refresh(); return; }
   };
 }
 
@@ -389,12 +394,15 @@ async function saveReport(){
   const o = JSON.parse(JSON.stringify(R)); delete o.islamicLines;
   if(o.hw){ o.hw.revExtra = (o.hw.revExtra||[]).filter(x=>x && x.from); o.hw.memoExtra = (o.hw.memoExtra||[]).filter(x=>x && x.surah); }
   if(o.memo) o.memo.extra = (o.memo.extra||[]).filter(x=>x && x.surah);
+  const progForStudent = JSON.parse(JSON.stringify(o.progress||{}));
+  if(o.reading){ o.reading.photos = (o.reading.photos||[]).filter(Boolean); delete o.reading.photo; if(o.reading.photos.length && o.progress) delete o.progress.readingPhoto; }
+  if(JSON.stringify(o).length > 950000){ toast('حجم الصور كبير على التقرير ده، شيل صورة أو اتنين وحاول تاني'); return null; }
   if(o.reading) o.reading.items = (o.reading.items||[]).filter(x=>x && (x.type==='surah' ? x.surah : x.text));
   if(!o.date) { toast('اكتب التاريخ'); return null; }
   const saved = await store.put('reports', o); R.id = saved.id;
   // update the student's current state from this report if it is their latest
   const later = S.reports.some(x=>x.studentId===st.id && x.id!==saved.id && (x.date||'')>o.date);
-  if(!later){ const s2 = { ...st, progress: JSON.parse(JSON.stringify(o.progress)), level:Number(o.level), sheikh:o.sheikh }; await store.put('students', s2); }
+  if(!later){ const s2 = { ...st, progress: progForStudent, level:Number(o.level), sheikh:o.sheikh }; await store.put('students', s2); }
   await loadAll(); ST = studentById(st.id);
   return saved;
 }
@@ -494,7 +502,7 @@ const PHOTO_DAYS = 90;
 async function purgeOldPhotos(){
   const cut = new Date(Date.now() - PHOTO_DAYS*864e5).toISOString().slice(0,10);
   let n = 0;
-  for(const r of S.reports){ if(r.date && r.date < cut && r.reading?.photo){ const o = JSON.parse(JSON.stringify(r)); o.reading.photo = ''; await store.put('reports', o); n++; } }
+  for(const r of S.reports){ if(r.date && r.date < cut && (r.reading?.photo || (r.reading?.photos||[]).length)){ const o = JSON.parse(JSON.stringify(r)); o.reading.photo = ''; o.reading.photos = []; await store.put('reports', o); n++; } }
   for(const st of S.students){ if(st.progress?.readingPhoto && st.progress.readingDate && st.progress.readingDate < cut){ const o = JSON.parse(JSON.stringify(st)); o.progress.readingPhoto = ''; await store.put('students', o); n++; } }
   if(n){ await loadAll(); toast('اتمسحت '+n+' صورة أقدم من 3 شهور'); }
 }

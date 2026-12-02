@@ -140,10 +140,13 @@ ${now?`<p style="font-size:24px;font-weight:700;color:${academy.theme==='hafizoo
 
   // ---------- READING ----------
   const rItems = (report.reading?.items||[]).filter(x=>x && (x.type==='surah' ? x.surah : x.text));
-  if(D.reading && (report.reading?.text || report.reading?.photo || report.reading?.rule || rItems.length)){
+  const rPhotos = (report.reading?.photos && report.reading.photos.length) ? report.reading.photos.filter(Boolean) : (report.reading?.photo ? [report.reading.photo] : []);
+  if(D.reading && (report.reading?.text || rPhotos.length || report.reading?.rule || rItems.length)){
     const r = report.reading;
     const itemTxt = rItems.map(x=> x.type==='surah' ? t(`سورة ${sn(x.surah).replace(/^سورة\s*/,'')}${x.ayahs?'، الآيات '+x.ayahs:''}`, `${sn(x.surah)}${x.ayahs?', ayat '+x.ayahs:''}`) : x.text);
-    const img = r.photo ? `<div style="flex:none;width:900px;display:flex;align-items:center;justify-content:center;background:#FFFBEA;border:2px solid ${T.line};border-radius:20px;padding:16px"><img src="${r.photo}" alt="" style="max-width:868px;max-height:600px;object-fit:contain;border-radius:12px"></div>` : '';
+    const phBox = 'background:#FFFBEA;border:2px solid '+T.line+';border-radius:20px;padding:16px;display:flex;align-items:center;justify-content:center';
+    const img = rPhotos.length===1 ? `<div style="flex:none;width:900px;${phBox}"><img src="${rPhotos[0]}" alt="" style="max-width:868px;max-height:600px;object-fit:contain;border-radius:12px"></div>`
+      : rPhotos.length>1 ? `<div style="flex:none;width:900px;display:grid;grid-template-columns:repeat(${rPhotos.length===3?3:2},1fr);gap:16px">${rPhotos.map(u=>`<div style="${phBox};padding:10px"><img src="${u}" alt="" style="max-width:100%;max-height:${rPhotos.length===4?290:(rPhotos.length===3?560:600)}px;object-fit:contain;border-radius:10px"></div>`).join('')}</div>` : '';
     const txt = `<div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:24px">
 ${r.text?`<h3 style="font-family:${HEAD};font-size:${ar?52:44}px;font-weight:700;line-height:1.3;color:${T.accInk}">${nl(r.text)}</h3>`:''}
 ${itemTxt.map(x=>`<h3 style="font-family:${HEAD};font-size:${ar?46:38}px;font-weight:700;line-height:1.3;color:${T.accInk}">${nl(x)}</h3>`).join('')}
@@ -229,7 +232,7 @@ ${r.rule?`<div style="background:${T.card};border:2px solid ${T.line};border-rad
     prows.push(prow(t('المراجعة','Revision'), esc(t(`الدورة ${P.revCycle||1}: وصلنا إلى ${sn(P.revDone)}`, `Cycle ${P.revCycle||1}: reached ${sn(P.revDone)}`)), '', dateShort(P.revDate), bar));
   }
   if(tr.reading && (P.reading || P.readingPhoto)){
-    const readToday = D.reading && report.reading?.photo;
+    const readToday = D.reading && (report.reading?.photo || (report.reading?.photos||[]).length);
     const thumb = (!readToday && P.readingPhoto) ? `<img src="${P.readingPhoto}" alt="" style="height:170px;width:auto;max-width:480px;object-fit:contain;border-radius:12px;border:2px solid ${T.line};background:#FFFBEA;align-self:flex-start">` : '';
     prows.push(prow(t('القراءة','Reading'), nl(P.reading||t('صورة آخر قراءة','Photo of the last reading')), '', dateShort(P.readingDate), thumb));
   }
@@ -292,7 +295,7 @@ export function missing(report, student){
   if(D.rev && !R.rev) out.push('تقييم المراجعة');
   if(D.reading && !R.reading) out.push('تقييم القراءة');
   if(D.tajweed && !R.tajweed) out.push('تقييم التجويد');
-  if(D.reading && !report.reading?.photo) out.push('صورة القراءة (اختياري)');
+  if(D.reading && !(report.reading?.photo || (report.reading?.photos||[]).length)) out.push('صورة القراءة (اختياري)');
   if(!lines(report.well).length && !lines(report.work).length) out.push('الملاحظات');
   if(!(report.hw?.memoSurah || report.hw?.revSurah || report.hw?.reading)) out.push('الواجب');
   return out;
