@@ -163,6 +163,16 @@ function settingsPage(){
 function blankReport(st, prevReport){
   const P = JSON.parse(JSON.stringify(st.progress || {}));
   if(!P.revCycle) P.revCycle = 1;
+  if(prevReport){
+    // التقرير الجديد يبدأ نسخة من آخر تقرير للطالب (من غير الصورة)، وتعدّل عليه
+    const c = JSON.parse(JSON.stringify(prevReport));
+    c.id = ''; c.date = today(); c.updatedAt = undefined; delete c.updatedAt;
+    if(c.reading) c.reading.photo = '';
+    c.studentId = st.id; c.academyId = st.academyId; c.progress = P;
+    c.sheikh = st.sheikh || c.sheikh; c.level = st.level || c.level;
+    c.did = c.did || {}; c.rnotes = c.rnotes || {}; c.ratings = c.ratings || { reading:0, tajweed:0, memo:0, rev:0, focus:0 };
+    return c;
+  }
   const tr = st.tracks || {};
   const lang = st.lang==='both' ? 'ar' : (st.lang || 'en');
   return {
@@ -176,7 +186,8 @@ function blankReport(st, prevReport){
 }
 function newReport(studentId){
   const st = studentById(studentId); if(!st) return home();
-  const r = blankReport(st);
+  const prev = S.reports.filter(x=>x.studentId===st.id).sort(sortDesc)[0];
+  const r = blankReport(st, prev);
   editor(r, st);
 }
 function reportPage(id){
@@ -186,6 +197,27 @@ function reportPage(id){
 }
 
 let R = null, ST = null, touched = {};
+function prevBox(pr){
+  if(!pr) return '';
+  const sn = n => SURAHS[n-1] ? SURAHS[n-1][1] : '';
+  const H = pr.hw || {}, L = [];
+  const mem = [{surah:H.memoSurah, ayah:H.memoAyah}, ...(H.memoExtra||[])].filter(x=>x&&x.surah).map(x=>`${sn(x.surah)}${x.ayah?' حتى آية '+x.ayah:''}`);
+  if(mem.length) L.push('<b>حفظ:</b> '+mem.map(esc).join(' · '));
+  const rv = [{from:H.revSurah, to:H.revTo}, ...(H.revExtra||[])].filter(x=>x&&x.from).map(x=> x.to&&x.to!==x.from ? `من ${sn(x.from)} إلى ${sn(x.to)}` : `من ${sn(x.from)}`);
+  if(rv.length) L.push('<b>مراجعة:</b> '+rv.map(esc).join(' · '));
+  if(H.reading) L.push('<b>قراءة:</b> '+esc(H.reading));
+  if(H.tajweed) L.push('<b>تجويد:</b> '+esc(H.tajweed));
+  if(H.islamic) L.push('<b>دراسات إسلامية:</b> '+esc(H.islamic));
+  const names = {reading:'القراءة',tajweed:'التجويد',memo:'الحفظ',rev:'المراجعة',focus:'التركيز'};
+  const rt = Object.keys(names).filter(k=>pr.ratings?.[k]).map(k=>`${names[k]} ${pr.ratings[k]}`).join(' · ');
+  const nl = t => esc(t).replace(/\n/g,'<br>');
+  return `<details class="card prevbox" open><summary><b>من التقرير السابق (${fmtDate(pr.date,false)})</b></summary>
+<p style="margin:8px 0 4px"><b>الواجب اللي كان علينا:</b></p>${L.length?'<ul style="margin:0;padding:0 18px">'+L.map(x=>`<li>${x}</li>`).join('')+'</ul>':'<span style="color:var(--soft)">لا يوجد واجب مسجّل.</span>'}
+${pr.well?`<p style="margin:10px 0 2px"><b>ما أحسن فيه:</b></p><div style="color:var(--soft)">${nl(pr.well)}</div>`:''}
+${pr.work?`<p style="margin:10px 0 2px"><b>ما يحتاج إلى العمل عليه:</b></p><div style="color:var(--soft)">${nl(pr.work)}</div>`:''}
+${rt?`<p style="margin:10px 0 0"><b>التقييمات:</b> ${esc(rt)}</p>`:''}
+</details>`;
+}
 function editor(report, st){
   R = report; ST = st; touched = {};
   const ac = academyById(R.academyId);
@@ -195,7 +227,9 @@ function editor(report, st){
   const rrow = (k,l) => `<div class="ratingrow"><b>${l}</b>${stars(k)}<input data-p="rnotes.${k}" placeholder="تعليق قصير (اختياري) بلغة التقرير"></div>`;
   shell(`${st.name} — تقرير`, `
 <div class="crumbs">${esc(ac?.nameAr||ac?.name||'')} · ${R.id?'تعديل تقرير':'تقرير جديد'}</div>
+${(!R.id && prev)?'<div class="box warn" style="margin-bottom:8px">التقرير ده بدأ <b>نسخة من آخر تقرير</b> (من غير الصورة). عدّل الحفظ والمراجعة والقراءة والتقييمات والملاحظات والواجب على حصة النهارده قبل ما تحفظ.</div>':''}
 <div id="warn"></div>
+${prevBox(prev)}
 <div class="card"><h3>الأساسيات</h3><div class="row">
 <label>التاريخ<input type="date" data-p="date"></label>
 <label>لغة التقرير<select data-p="lang"><option value="en">English</option><option value="ar">عربي</option></select></label>
