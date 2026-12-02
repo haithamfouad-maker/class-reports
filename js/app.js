@@ -205,13 +205,15 @@ function editor(report, st){
 <div class="card"><h3>إيه اللي عملناه النهارده؟</h3><p class="hint">علّم على الأقسام اللي اتعملت في الحصة بس، والباقي مش هيظهر في التقرير.</p>
 <label class="chk"><input type="checkbox" data-did="memo">حفظ</label><label class="chk"><input type="checkbox" data-did="rev">مراجعة</label><label class="chk"><input type="checkbox" data-did="reading">قراءة</label><label class="chk"><input type="checkbox" data-did="tajweed">تجويد</label><label class="chk"><input type="checkbox" data-did="islamic">دراسات إسلامية</label></div>
 
-<div class="card" data-sec="memo"><h3>الحفظ</h3><p class="hint">اكتب هنا الحفظ الجديد اللي سمّعه الطالب النهارده: السورة وآخر آية وصلها.</p><div class="row"><label>السورة<select data-p="memo.surah" data-num>${surahOpts()}</select></label><label>حتى آية<input type="number" min="1" data-p="memo.ayah" data-num></label></div><label>ملاحظة قصيرة (اختياري)<input data-p="memo.note"></label></div>
+<div class="card" data-sec="memo"><h3>الحفظ</h3><p class="hint">اكتب هنا الحفظ الجديد اللي سمّعه الطالب النهارده: السورة وآخر آية وصلها.</p><div class="row"><label>السورة<select data-p="memo.surah" data-num>${surahOpts()}</select></label><label>حتى آية<input type="number" min="1" data-p="memo.ayah" data-num></label></div><div id="mxBox"></div><button class="btn alt sm" type="button" id="mxAdd">+ إضافة سورة حفظ أخرى</button>
+<label>ملاحظة قصيرة (اختياري)<input data-p="memo.note"></label></div>
 
 <div class="card" data-sec="rev"><h3>المراجعة</h3><p class="hint">اكتب هنا اللي راجعه الطالب النهارده: من أي سورة لأي سورة.</p><div class="row"><label>من سورة<select data-p="rev.from" data-num>${surahOpts()}</select></label><label>إلى سورة<select data-p="rev.to" data-num>${surahOpts()}</select></label></div>
 <p class="hint" style="margin-top:6px">مراجعة إضافية (اختياري): لو راجع سورة أو مدى تاني غير الأول، اكتبه هنا. مش بيأثر على تقدّم دورة المراجعة.</p>
 <div class="row"><label>من سورة<select data-p="rev.from2" data-num>${surahOpts()}</select></label><label>إلى سورة (اختياري)<select data-p="rev.to2" data-num>${surahOpts()}</select></label></div><label>ملاحظة قصيرة (اختياري)<input data-p="rev.note"></label></div>
 
 <div class="card" data-sec="reading"><h3>القراءة</h3><p class="hint">اكتب هنا اللي قرأه الطالب النهارده في كتاب القراءة أو المصحف: الصفحة أو السورة.</p><label>إيه اللي قريناه (صفحة/سورة/كتاب)<input data-p="reading.text" placeholder="مثال: Iqraa’ book 6, page 15"></label>
+<div id="riBox"></div><button class="btn alt sm" type="button" id="riAdd">+ إضافة قراءة أخرى (سورة أو قراءة عادية)</button>
 <label>القاعدة اللي اتدرّبنا عليها (اختياري)<textarea data-p="reading.rule"></textarea></label>
 <label>صورة الصفحة (بتتمسح تلقائيًا بعد 3 شهور من تاريخ التقرير)<input type="file" accept="image/*" id="photoIn"></label><img id="photoPrev" class="photo-prev hide" alt=""><button class="btn red sm hide" id="photoDel" type="button">شيل الصورة</button></div>
 
@@ -228,6 +230,7 @@ function editor(report, st){
 
 <div class="card"><h3>الواجب</h3><p class="hint">اللي الطالب هيذاكره قبل الحصة الجاية. بيتملي تلقائي من الحفظ والمراجعة، وتقدر تعدّله.</p>
 <div class="row"><label>حفظ: السورة<select data-p="hw.memoSurah" data-num data-touch="memo">${surahOpts()}</select></label><label>حتى آية<input type="number" min="1" data-p="hw.memoAyah" data-num data-touch="memo"></label></div>
+<div id="hmBox"></div><button class="btn alt sm" type="button" id="hmAdd">+ إضافة سورة حفظ أخرى</button>
 <label>ملاحظة على الحفظ (اختياري)<input data-p="hw.memoNote"></label>
 <div class="row"><label>مراجعة: من سورة<select data-p="hw.revSurah" data-num data-touch="rev">${surahOpts()}</select></label><label>إلى سورة (اختياري)<select data-p="hw.revTo" data-num>${surahOpts()}</select></label></div>
 <div id="rxBox"></div><button class="btn alt sm" type="button" id="rxAdd">+ إضافة مدى آخر</button>
@@ -256,14 +259,23 @@ function editor(report, st){
   const showSecs = () => { $$('[data-sec]').forEach(c => c.classList.toggle('hide', !R.did[c.dataset.sec])); };
   const paintRates = () => $$('[data-rate]').forEach(b => $$('button',b).forEach(x => x.classList.toggle('on', Number(x.dataset.n)===(R.ratings[b.dataset.rate]||0) && Number(x.dataset.n)>0)));
   const paintPhoto = () => { const img=$('#photoPrev'); const has=!!R.reading?.photo; img.classList.toggle('hide',!has); $('#photoDel').classList.toggle('hide',!has); if(has) img.src=R.reading.photo; };
-  R.hw = R.hw || {}; R.hw.revExtra = R.hw.revExtra || [];
+  R.hw = R.hw || {}; R.hw.revExtra = R.hw.revExtra || []; R.hw.memoExtra = R.hw.memoExtra || [];
+  R.memo = R.memo || {}; R.memo.extra = R.memo.extra || []; R.reading = R.reading || {}; R.reading.items = R.reading.items || [];
+  const memoRows = (arr, k) => arr.map((x,i)=>`<div class="row" style="align-items:end"><label>حفظ: السورة<select data-${k}="${i}.surah" data-num>${surahOpts(x.surah)}</select></label><label>حتى آية<input type="number" min="1" data-${k}="${i}.ayah" data-num value="${esc(x.ayah||'')}"></label><button class="btn red sm" type="button" data-${k}del="${i}">حذف</button></div>`).join('');
+  const paintMx = () => { $('#mxBox').innerHTML = memoRows(R.memo.extra,'mx'); };
+  const paintHm = () => { $('#hmBox').innerHTML = memoRows(R.hw.memoExtra,'hm'); };
+  const paintRi = () => { $('#riBox').innerHTML = R.reading.items.map((x,i)=>`<div class="row" style="align-items:end"><label>النوع<select data-ri="${i}.type"><option value="text" ${x.type!=='surah'?'selected':''}>قراءة عادية (كتيب/صفحة)</option><option value="surah" ${x.type==='surah'?'selected':''}>سورة من القرآن</option></select></label>${x.type==='surah' ? `<label>السورة<select data-ri="${i}.surah" data-num>${surahOpts(x.surah)}</select></label><label>الآيات (اختياري)<input data-ri="${i}.ayahs" placeholder="مثال: 1-10" value="${esc(x.ayahs||'')}"></label>` : `<label>إيه اللي قريناه<input data-ri="${i}.text" placeholder="مثال: Iqraa’ book 6, page 15" value="${esc(x.text||'')}"></label>`}<button class="btn red sm" type="button" data-ridel="${i}">حذف</button></div>`).join(''); };
   const paintRx = () => { $('#rxBox').innerHTML = R.hw.revExtra.map((x,i)=>`<div class="row" style="align-items:end"><label>مراجعة: من سورة<select data-rx="${i}.from" data-num>${surahOpts(x.from)}</select></label><label>إلى سورة (اختياري)<select data-rx="${i}.to" data-num>${surahOpts(x.to)}</select></label><button class="btn red sm" type="button" data-rxdel="${i}">حذف</button></div>`).join(''); };
-  showSecs(); paintRates(); paintPhoto(); paintRx(); refresh();
+  showSecs(); paintRates(); paintPhoto(); paintRx(); paintMx(); paintHm(); paintRi(); refresh();
 
   const root = app;
   root.oninput = root.onchange = async ev => {
     const el = ev.target;
     if(el.id==='photoIn' && el.files[0]){ R.reading = R.reading||{}; R.reading.photo = await fileToDataURL(el.files[0], 1100, 'image/jpeg', .72); paintPhoto(); sync(); refresh(); return; }
+    for(const [k,get] of [['mx',()=>R.memo.extra],['hm',()=>R.hw.memoExtra],['ri',()=>R.reading.items]]){
+      if(el.dataset[k]!==undefined){ const [i,f] = el.dataset[k].split('.'); const row = get()[i]; row[f] = el.hasAttribute('data-num') ? (el.value===''?'':Number(el.value)) : el.value;
+        if(k==='ri' && f==='type'){ paintRi(); } if(k==='mx'||k==='ri') sync(); refresh(); return; }
+    }
     if(el.dataset.rx){ const [i,k] = el.dataset.rx.split('.'); R.hw.revExtra[i][k] = el.value==='' ? '' : Number(el.value); refresh(); return; }
     if(el.dataset.did){ R.did[el.dataset.did] = el.checked; showSecs(); sync(); refresh(); return; }
     if(el.dataset.pc){ setPath(R, el.dataset.pc, el.checked); refresh(); return; }
@@ -278,6 +290,13 @@ function editor(report, st){
   };
   root.onclick = ev => {
     const b = ev.target.closest('[data-rate] button'); if(b){ R.ratings[b.parentElement.dataset.rate] = Number(b.dataset.n); paintRates(); refresh(); return; }
+    const tg = ev.target;
+    if(tg.id==='mxAdd'){ R.memo.extra.push({surah:'',ayah:''}); paintMx(); refresh(); return; }
+    if(tg.id==='hmAdd'){ R.hw.memoExtra.push({surah:'',ayah:''}); paintHm(); refresh(); return; }
+    if(tg.id==='riAdd'){ R.reading.items.push({type:'text',text:''}); paintRi(); refresh(); return; }
+    for(const [k,get,paint] of [['mx',()=>R.memo.extra,paintMx],['hm',()=>R.hw.memoExtra,paintHm],['ri',()=>R.reading.items,paintRi]]){
+      if(tg.dataset[k+'del']!==undefined){ get().splice(Number(tg.dataset[k+'del']),1); paint(); if(k!=='hm') sync(); refresh(); return; }
+    }
     if(ev.target.id==='rxAdd'){ R.hw.revExtra.push({from:'',to:''}); paintRx(); refresh(); return; }
     if(ev.target.dataset.rxdel!==undefined){ R.hw.revExtra.splice(Number(ev.target.dataset.rxdel),1); paintRx(); refresh(); return; }
     if(ev.target.id==='photoDel'){ R.reading.photo=''; $('#photoIn').value=''; paintPhoto(); refresh(); }
@@ -287,9 +306,10 @@ function editor(report, st){
 // today's inputs → progress + default homework
 function sync(){
   const P = R.progress, D = R.did;
-  if(D.memo && R.memo?.surah){ P.memoSurah = R.memo.surah; P.memoAyah = R.memo.ayah||''; P.memoDate = R.date; if(!touched.memo){ R.hw.memoSurah = R.memo.surah; R.hw.memoAyah = R.memo.ayah||''; } }
+  const mAll = [{surah:R.memo?.surah, ayah:R.memo?.ayah}, ...(R.memo?.extra||[])].filter(x=>x && x.surah); const mLast = mAll.at(-1);
+  if(D.memo && mLast){ P.memoSurah = mLast.surah; P.memoAyah = mLast.ayah||''; P.memoDate = R.date; if(!touched.memo){ R.hw.memoSurah = mLast.surah; R.hw.memoAyah = mLast.ayah||''; } }
   if(D.rev && R.rev?.from){ const to = Math.min(R.rev.from, R.rev.to || R.rev.from); P.revDone = to; P.revDate = R.date; if(!touched.rev) R.hw.revSurah = nextRev(to, P.memoSurah); }
-  if(D.reading){ if(R.reading?.text){ P.reading = R.reading.text; P.readingDate = R.date; } if(R.reading?.photo){ P.readingPhoto = R.reading.photo; P.readingDate = R.date; } }
+  if(D.reading){ const lastTxt = (R.reading?.items||[]).filter(x=>x && x.type!=='surah' && x.text).at(-1); if(lastTxt){ P.reading = lastTxt.text; P.readingDate = R.date; } else if(R.reading?.text){ P.reading = R.reading.text; P.readingDate = R.date; } if(R.reading?.photo){ P.readingPhoto = R.reading.photo; P.readingDate = R.date; } }
   if(D.tajweed && R.tajweed?.name){ P.tajweedNow = R.tajweed.name; P.tajweedDate = R.date; }
   if(D.islamic && R.islamic?.title){ const arr = P.islamic = P.islamic||[]; const key = R.islamic.book || R.islamic.title; const e = arr.find(b=>b.title===key); const where = R.islamic.title; if(e){ e.where=where; e.date=R.date; } else arr.push({ title:key, where, date:R.date }); R.islamicLines = arr.map(b=>`${b.title} | ${b.where||''}`).join('\n'); }
   // reflect into form
@@ -317,7 +337,9 @@ window.addEventListener('resize', scalePreview);
 async function saveReport(){
   const st = ST;
   const o = JSON.parse(JSON.stringify(R)); delete o.islamicLines;
-  if(o.hw) o.hw.revExtra = (o.hw.revExtra||[]).filter(x=>x && x.from);
+  if(o.hw){ o.hw.revExtra = (o.hw.revExtra||[]).filter(x=>x && x.from); o.hw.memoExtra = (o.hw.memoExtra||[]).filter(x=>x && x.surah); }
+  if(o.memo) o.memo.extra = (o.memo.extra||[]).filter(x=>x && x.surah);
+  if(o.reading) o.reading.items = (o.reading.items||[]).filter(x=>x && (x.type==='surah' ? x.surah : x.text));
   if(!o.date) { toast('اكتب التاريخ'); return null; }
   const saved = await store.put('reports', o); R.id = saved.id;
   // update the student's current state from this report if it is their latest

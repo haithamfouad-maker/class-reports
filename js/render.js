@@ -119,8 +119,9 @@ ${now?`<p style="font-size:24px;font-weight:700;color:${academy.theme==='hafizoo
   const D = report.did || {};
   if(D.memo || D.rev){
     const cs = [];
-    if(D.memo && report.memo?.surah){
-      const m = report.memo; const its = [`<b>${esc(sn(m.surah))}${m.ayah?esc(t('، حتى الآية '+m.ayah, ', up to ayah '+m.ayah)):''}</b>`];
+    const mEntries = [{surah:report.memo?.surah, ayah:report.memo?.ayah}, ...(report.memo?.extra||[])].filter(x=>x && x.surah);
+    if(D.memo && mEntries.length){
+      const m = report.memo; const its = mEntries.map(x=>`<b>${esc(sn(x.surah))}${x.ayah?esc(t('، حتى الآية '+x.ayah, ', up to ayah '+x.ayah)):''}</b>`);
       if(m.note) its.push(nl(m.note));
       cs.push(card(t('الحفظ','Memorization'), its));
     }
@@ -136,11 +137,14 @@ ${now?`<p style="font-size:24px;font-weight:700;color:${academy.theme==='hafizoo
   }
 
   // ---------- READING ----------
-  if(D.reading && (report.reading?.text || report.reading?.photo || report.reading?.rule)){
+  const rItems = (report.reading?.items||[]).filter(x=>x && (x.type==='surah' ? x.surah : x.text));
+  if(D.reading && (report.reading?.text || report.reading?.photo || report.reading?.rule || rItems.length)){
     const r = report.reading;
+    const itemTxt = rItems.map(x=> x.type==='surah' ? t(`سورة ${sn(x.surah).replace(/^سورة\s*/,'')}${x.ayahs?'، الآيات '+x.ayahs:''}`, `${sn(x.surah)}${x.ayahs?', ayat '+x.ayahs:''}`) : x.text);
     const img = r.photo ? `<div style="flex:none;width:900px;display:flex;align-items:center;justify-content:center;background:#FFFBEA;border:2px solid ${T.line};border-radius:20px;padding:16px"><img src="${r.photo}" alt="" style="max-width:868px;max-height:600px;object-fit:contain;border-radius:12px"></div>` : '';
     const txt = `<div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:24px">
 ${r.text?`<h3 style="font-family:${HEAD};font-size:${ar?52:44}px;font-weight:700;line-height:1.3;color:${T.accInk}">${nl(r.text)}</h3>`:''}
+${itemTxt.map(x=>`<h3 style="font-family:${HEAD};font-size:${ar?46:38}px;font-weight:700;line-height:1.3;color:${T.accInk}">${nl(x)}</h3>`).join('')}
 ${r.rule?`<div style="background:${T.card};border:2px solid ${T.line};border-radius:${T.radius}px;padding:30px 36px"><p style="font-size:24px;font-weight:700;color:${T.soft};margin-bottom:10px">${t('القاعدة التي تدرّبنا عليها','The rule we practised')}</p>${p(nl(r.rule),30,`color:${T.ink}`)}</div>`:''}</div>`;
     pages.push(['reading', sec('reading', t('القراءة','Reading'), t('ماذا قرأنا اليوم؟','What we read today'), `<div style="display:flex;gap:56px;align-items:center">${img}${txt}</div>`, {gap:36})]);
   }
@@ -184,7 +188,8 @@ ${r.rule?`<div style="background:${T.card};border:2px solid ${T.line};border-rad
   const hcards = [];
   const hc = (lab, task, det) => `<div style="flex:1;min-width:380px;display:flex;flex-direction:column;gap:16px;background:${T.card};border:2px solid ${T.line};border-radius:${T.radius}px;padding:40px 44px"><p style="font-size:24px;font-weight:700;${ar?'':'letter-spacing:3px;'}color:${T.accInk}">${esc(lab)}</p><h3 style="font-family:${HEAD};font-size:${ar?46:40}px;font-weight:${ar?700:T.hw};line-height:1.3;color:${T.ink}">${Array.isArray(task)?task.map(esc).join('<br>'):esc(task)}</h3>${det?p(nl(det),26,`color:${T.soft}`):''}</div>`;
   const up = x => ar ? x : x.toUpperCase();
-  if(H.memoSurah) hcards.push(hc(up(t('حفظ جديد','New memorization')), t(`${sn(H.memoSurah)}${H.memoAyah?'، حتى الآية '+H.memoAyah:''}`, `${sn(H.memoSurah)}${H.memoAyah?', up to ayah '+H.memoAyah:''}`), H.memoNote));
+  { const ml = [{surah:H.memoSurah, ayah:H.memoAyah}, ...(H.memoExtra||[])].filter(x=>x && x.surah).map(x=>t(`${sn(x.surah)}${x.ayah?'، حتى الآية '+x.ayah:''}`, `${sn(x.surah)}${x.ayah?', up to ayah '+x.ayah:''}`));
+    if(ml.length) hcards.push(hc(up(t('حفظ جديد','New memorization')), ml, H.memoNote)); }
   { const rg = [{from:H.revSurah,to:H.revTo}, ...(H.revExtra||[])].filter(x=>x && x.from).map(x=>{ const to=x.to||x.from; return (x.from===to) ? t(`${sn(x.from)}`, `${sn(x.from)}`) : t(`من ${sn(x.from)} إلى ${sn(to)}`, `From ${sn(x.from)} to ${sn(to)}`); });
     if(rg.length){ if(rg.length===1 && !(H.revExtra||[]).length && H.revSurah && !(H.revTo&&H.revTo!==H.revSurah)) rg[0]=t(`من ${sn(H.revSurah)}`, `From ${sn(H.revSurah)}`); hcards.push(hc(up(t('مراجعة','Revision')), rg, H.revNote)); } }
   if(H.reading) hcards.push(hc(up(t('قراءة','Reading')), H.reading, ''));
