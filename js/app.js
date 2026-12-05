@@ -227,7 +227,7 @@ function editor(report, st){
   const prev = S.reports.filter(x=>x.studentId===st.id && x.id!==R.id && (x.date||'')<=(R.date||'9999')).sort(sortDesc)[0];
   const tr = st.tracks||{};
   const stars = k => `<div class="stars" data-rate="${k}">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}">${n}</button>`).join('')}<button type="button" data-n="0" style="width:auto;padding:0 10px">بدون</button></div>`;
-  const rrow = (k,l) => `<div class="ratingrow"><b>${l}</b>${stars(k)}<input data-p="rnotes.${k}" placeholder="تعليق قصير (اختياري) بلغة التقرير"></div>`;
+  const rrow = (k,l) => `<div class="ratingrow"><b>${l}</b>${stars(k)}<textarea rows="1" class="auto" data-p="rnotes.${k}" placeholder="تعليق قصير (اختياري) بلغة التقرير"></textarea></div>`;
   shell(`${st.name} — تقرير`, `
 <div class="crumbs">${esc(ac?.nameAr||ac?.name||'')} · ${R.id?'تعديل تقرير':'تقرير جديد'}</div>
 ${(!R.id && prev)?'<div class="box warn" style="margin-bottom:8px">التقرير ده بدأ <b>نسخة من آخر تقرير</b> (من غير الصورة). عدّل الحفظ والمراجعة والقراءة والتقييمات والملاحظات والواجب على حصة النهارده قبل ما تحفظ.</div>':''}
@@ -237,29 +237,29 @@ ${prevBox(prev)}
 <label>التاريخ<input type="date" data-p="date"></label>
 <label>لغة التقرير<select data-p="lang"><option value="en">English</option><option value="ar">عربي</option></select></label>
 <label>المستوى<select data-p="level" data-num>${LEVELS.map((L,i)=>`<option value="${i+1}">${i+1} · ${L.en[0]} / ${L.ar[0]}</option>`).join('')}</select></label></div>
-<label>جملة تحت المستوى (اختياري)<input data-p="levelNote"></label></div>
+<label>جملة تحت المستوى (اختياري)<textarea rows="1" class="auto" data-p="levelNote"></textarea></label></div>
 
 <div class="card"><h3>إيه اللي عملناه النهارده؟</h3><p class="hint">علّم على الأقسام اللي اتعملت في الحصة بس، والباقي مش هيظهر في التقرير.</p>
 <label class="chk"><input type="checkbox" data-did="memo">حفظ</label><label class="chk"><input type="checkbox" data-did="rev">مراجعة</label><label class="chk"><input type="checkbox" data-did="reading">قراءة</label><label class="chk"><input type="checkbox" data-did="tajweed">تجويد</label><label class="chk"><input type="checkbox" data-did="islamic">دراسات إسلامية</label></div>
 
 <div class="card" data-sec="memo"><h3>الحفظ</h3><p class="hint">اكتب هنا الحفظ الجديد اللي سمّعه الطالب النهارده: السورة وآخر آية وصلها.</p><div class="row"><label>السورة<select data-p="memo.surah" data-num>${surahOpts()}</select></label><div><label>حتى آية<input type="number" min="1" data-p="memo.ayah" data-num></label><label class="chk" style="margin-top:6px"><input type="checkbox" data-full="memo">السورة كاملة</label></div></div><div id="mxBox"></div><button class="btn alt sm" type="button" id="mxAdd">+ إضافة سورة حفظ أخرى</button>
-<label>ملاحظة قصيرة (اختياري)<input data-p="memo.note"></label></div>
+<label>ملاحظة قصيرة (اختياري)<textarea rows="1" class="auto" data-p="memo.note"></textarea></label></div>
 
 <div class="card" data-sec="rev"><h3>المراجعة</h3><p class="hint">اكتب هنا اللي راجعه الطالب النهارده: من أي سورة لأي سورة.</p><div class="row"><label>من سورة<select data-p="rev.from" data-num>${surahOpts()}</select></label><label>إلى سورة<select data-p="rev.to" data-num>${surahOpts()}</select></label></div>
 <p class="hint" style="margin-top:6px">مراجعة إضافية (اختياري): لو راجع سورة أو مدى تاني غير الأول، اكتبه هنا. مش بيأثر على تقدّم دورة المراجعة.</p>
-<div class="row"><label>من سورة<select data-p="rev.from2" data-num>${surahOpts()}</select></label><label>إلى سورة (اختياري)<select data-p="rev.to2" data-num>${surahOpts()}</select></label></div><label>ملاحظة قصيرة (اختياري)<input data-p="rev.note"></label></div>
+<div class="row"><label>من سورة<select data-p="rev.from2" data-num>${surahOpts()}</select></label><label>إلى سورة (اختياري)<select data-p="rev.to2" data-num>${surahOpts()}</select></label></div><label>ملاحظة قصيرة (اختياري)<textarea rows="1" class="auto" data-p="rev.note"></textarea></label></div>
 
-<div class="card" data-sec="reading"><h3>القراءة</h3><p class="hint">اكتب هنا اللي قرأه الطالب النهارده في كتاب القراءة أو المصحف: الصفحة أو السورة.</p><label>إيه اللي قريناه (صفحة/سورة/كتاب)<input data-p="reading.text" placeholder="مثال: Iqraa’ book 6, page 15"></label>
+<div class="card" data-sec="reading"><h3>القراءة</h3><p class="hint">اكتب هنا اللي قرأه الطالب النهارده في كتاب القراءة أو المصحف: الصفحة أو السورة.</p><label>إيه اللي قريناه (صفحة/سورة/كتاب)<textarea rows="1" class="auto" data-p="reading.text" placeholder="مثال: Iqraa’ book 6, page 15"></textarea></label>
 <div id="riBox"></div><button class="btn alt sm" type="button" id="riAdd">+ إضافة قراءة أخرى (سورة أو قراءة عادية)</button>
 <label>القاعدة اللي اتدرّبنا عليها (اختياري)<textarea data-p="reading.rule"></textarea></label>
 <label>صور الصفحات (لحد 4 صور، بتتمسح تلقائيًا بعد 3 شهور من تاريخ التقرير)<input type="file" accept="image/*" id="photoIn" multiple></label><div id="photoGrid" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"></div></div>
 
-<div class="card" data-sec="tajweed"><h3>تجويد</h3><p class="hint">اكتب هنا القاعدة اللي اتشرحت النهارده وملخصها.</p><label>اسم القاعدة<input data-p="tajweed.name" placeholder="مثال: Izhar Halqi"></label>
+<div class="card" data-sec="tajweed"><h3>تجويد</h3><p class="hint">اكتب هنا القاعدة اللي اتشرحت النهارده وملخصها.</p><label>اسم القاعدة<textarea rows="1" class="auto" data-p="tajweed.name" placeholder="مثال: Izhar Halqi"></textarea></label>
 <label>ملخص في سطرين أو تلاتة (بلغة التقرير)<textarea data-p="tajweed.summary"></textarea></label>
 <div class="row"><label>الحروف (اختياري)<input data-p="tajweed.letters" placeholder="ء ه ع ح غ خ"></label><label>أمثلة (اختياري)<input data-p="tajweed.examples" placeholder="مَنْ آمَنَ · مِنْ هَادٍ"></label></div>
 <label class="chk"><input type="checkbox" data-pc="tajweed.pdf">اكتب إن الشرح الكامل في ملف الـPDF المرفق</label></div>
 
-<div class="card" data-sec="islamic"><h3>دراسات إسلامية</h3><p class="hint">اكتب هنا الكتاب والموضوع اللي اتشرح النهارده.</p><div class="row"><label>الكتاب / المادة<input data-p="islamic.book" placeholder="I Love Islam book 1"></label><label>الموضوع<input data-p="islamic.title"></label></div><label>اللي اتشرح (بلغة التقرير)<textarea data-p="islamic.text"></textarea></label></div>
+<div class="card" data-sec="islamic"><h3>دراسات إسلامية</h3><p class="hint">اكتب هنا الكتاب والموضوع اللي اتشرح النهارده.</p><div class="row"><label>الكتاب / المادة<textarea rows="1" class="auto" data-p="islamic.book" placeholder="I Love Islam book 1"></textarea></label><label>الموضوع<textarea rows="1" class="auto" data-p="islamic.title"></textarea></label></div><label>اللي اتشرح (بلغة التقرير)<textarea data-p="islamic.text"></textarea></label></div>
 
 <div class="card"><h3>التقييمات</h3>${rrow('reading','القراءة')}${rrow('tajweed','التجويد')}${rrow('memo','الحفظ')}${rrow('rev','المراجعة')}${rrow('focus','التركيز والأدب')}<p style="font-size:13px;color:var(--soft);margin:6px 0 0">اللي تقييمه "بدون" مش هيظهر في التقرير.</p></div>
 
@@ -268,20 +268,20 @@ ${prevBox(prev)}
 <div class="card"><h3>الواجب</h3><p class="hint">اللي الطالب هيذاكره قبل الحصة الجاية. بيتملي تلقائي من الحفظ والمراجعة، وتقدر تعدّله.</p>
 <div class="row"><label>حفظ: السورة<select data-p="hw.memoSurah" data-num data-touch="memo">${surahOpts()}</select></label><div><label>حتى آية<input type="number" min="1" data-p="hw.memoAyah" data-num data-touch="memo"></label><label class="chk" style="margin-top:6px"><input type="checkbox" data-full="hw">السورة كاملة</label></div></div>
 <div id="hmBox"></div><button class="btn alt sm" type="button" id="hmAdd">+ إضافة سورة حفظ أخرى</button>
-<label>ملاحظة على الحفظ (اختياري)<input data-p="hw.memoNote"></label>
+<label>ملاحظة على الحفظ (اختياري)<textarea rows="1" class="auto" data-p="hw.memoNote"></textarea></label>
 <div class="row"><label>مراجعة: من سورة<select data-p="hw.revSurah" data-num data-touch="rev">${surahOpts()}</select></label><label>إلى سورة (اختياري)<select data-p="hw.revTo" data-num>${surahOpts()}</select></label></div>
 <div id="rxBox"></div><button class="btn alt sm" type="button" id="rxAdd">+ إضافة مدى آخر</button>
-<label>ملاحظة على المراجعة (اختياري)<input data-p="hw.revNote"></label>
-<div class="row"><label>قراءة<input data-p="hw.reading"></label><label>تجويد<input data-p="hw.tajweed"></label></div>
-<label>دراسات إسلامية<input data-p="hw.islamic"></label>
+<label>ملاحظة على المراجعة (اختياري)<textarea rows="1" class="auto" data-p="hw.revNote"></textarea></label>
+<div class="row"><label>قراءة<textarea rows="1" class="auto" data-p="hw.reading"></textarea></label><label>تجويد<textarea rows="1" class="auto" data-p="hw.tajweed"></textarea></label></div>
+<label>دراسات إسلامية<textarea rows="1" class="auto" data-p="hw.islamic"></textarea></label>
 <div class="row"><label>الشيخ للاستماع<select data-p="sheikh"><option value="husary">الحصري</option><option value="mishary">مشاري العفاسي</option><option value="none">بدون صفحة استماع</option></select></label>
 <label class="chk" style="margin-top:22px"><input type="checkbox" data-pc="hw.tip">نصيحة الاستماع قبل الحفظ</label></div></div>
 
 <div class="card"><h3>صفحة التقدّم (بتتملي لوحدها، وتقدر تعدّلها)</h3>
 <div class="row"><label>الحفظ: السورة<select data-p="progress.memoSurah" data-num>${surahOpts()}</select></label><label>آية<input type="number" min="1" data-p="progress.memoAyah" data-num></label></div>
 <div class="row"><label>المراجعة وصلت لسورة<select data-p="progress.revDone" data-num>${surahOpts()}</select></label><label>رقم الدورة<input type="number" min="1" data-p="progress.revCycle" data-num></label></div>
-<label>القراءة (وصلنا فين)<input data-p="progress.reading"></label>
-<div class="row"><label>التجويد: اللي خلّصناه (سطر لكل قاعدة)<textarea data-p="progress.tajweedDone"></textarea></label><label>التجويد: الحالي<input data-p="progress.tajweedNow"></label></div>
+<label>القراءة (وصلنا فين)<textarea rows="1" class="auto" data-p="progress.reading"></textarea></label>
+<div class="row"><label>التجويد: اللي خلّصناه (سطر لكل قاعدة)<textarea data-p="progress.tajweedDone"></textarea></label><label>التجويد: الحالي<textarea rows="1" class="auto" data-p="progress.tajweedNow"></textarea></label></div>
 <label>الدراسات الإسلامية (سطر لكل كتاب، بالشكل: الكتاب | وصلنا فين)<textarea data-p="islamicLines" placeholder="I Love Islam 1 | Lesson 4: Prayer"></textarea></label></div>
 
 <div id="chg"></div>
@@ -310,10 +310,10 @@ ${prevBox(prev)}
   const paintFull = () => $$('[data-full]').forEach(cb => { const e = fullEntry(cb.dataset.full); cb.checked = !!(e && e.o && e.o[e.sk] && e.o[e.ak] !== '' && e.o[e.ak] != null && Number(e.o[e.ak]) >= totAy(e.o[e.sk])); });
   const paintMx = () => { $('#mxBox').innerHTML = memoRows(R.memo.extra,'mx'); paintFull(); };
   const paintHm = () => { $('#hmBox').innerHTML = memoRows(R.hw.memoExtra,'hm'); paintFull(); };
-  const paintRi = () => { $('#riBox').innerHTML = R.reading.items.map((x,i)=>`<div class="row" style="align-items:end"><label>النوع<select data-ri="${i}.type"><option value="text" ${x.type!=='surah'?'selected':''}>قراءة عادية (كتيب/صفحة)</option><option value="surah" ${x.type==='surah'?'selected':''}>سورة من القرآن</option></select></label>${x.type==='surah' ? `<label>السورة<select data-ri="${i}.surah" data-num>${surahOpts(x.surah)}</select></label><label>الآيات (اختياري)<input data-ri="${i}.ayahs" placeholder="مثال: 1-10" value="${esc(x.ayahs||'')}"></label>` : `<label>إيه اللي قريناه<input data-ri="${i}.text" placeholder="مثال: Iqraa’ book 6, page 15" value="${esc(x.text||'')}"></label>`}<button class="btn red sm" type="button" data-ridel="${i}">حذف</button></div>`).join(''); };
+  const paintRi = () => { $('#riBox').innerHTML = R.reading.items.map((x,i)=>`<div class="row" style="align-items:end"><label>النوع<select data-ri="${i}.type"><option value="text" ${x.type!=='surah'?'selected':''}>قراءة عادية (كتيب/صفحة)</option><option value="surah" ${x.type==='surah'?'selected':''}>سورة من القرآن</option></select></label>${x.type==='surah' ? `<label>السورة<select data-ri="${i}.surah" data-num>${surahOpts(x.surah)}</select></label><label>الآيات (اختياري)<input data-ri="${i}.ayahs" placeholder="مثال: 1-10" value="${esc(x.ayahs||'')}"></label>` : `<label>إيه اللي قريناه<textarea rows="1" class="auto" data-ri="${i}.text" placeholder="مثال: Iqraa’ book 6, page 15">${esc(x.text||'')}</textarea></label>`}<button class="btn red sm" type="button" data-ridel="${i}">حذف</button></div>`).join(''); };
   const paintRx = () => { $('#rxBox').innerHTML = R.hw.revExtra.map((x,i)=>`<div class="row" style="align-items:end"><label>مراجعة: من سورة<select data-rx="${i}.from" data-num>${surahOpts(x.from)}</select></label><label>إلى سورة (اختياري)<select data-rx="${i}.to" data-num>${surahOpts(x.to)}</select></label><button class="btn red sm" type="button" data-rxdel="${i}">حذف</button></div>`).join(''); };
   showSecs(); paintRates(); paintPhoto(); paintRx(); paintMx(); paintHm(); paintRi(); paintFull(); refresh();
-  app.addEventListener('input', () => setTimeout(paintFull,0)); app.addEventListener('change', () => setTimeout(paintFull,0));
+  app.addEventListener('input', () => setTimeout(() => { paintFull(); fitAll(); },0)); app.addEventListener('change', () => setTimeout(() => { paintFull(); fitAll(); },0)); setTimeout(fitAll, 0);
 
   const root = app;
   root.oninput = root.onchange = async ev => {
@@ -457,6 +457,13 @@ document.addEventListener('change', async ev => {
     await loadAll(); toast('تم استيراد '+n+' طالب'); route();
   }catch(e){ toast('الملف غير صالح'); }
 });
+// ---------- خانات النص بتكبر وانت بتكتب ----------
+const fitTA = el => { el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; };
+const fitAll = () => document.querySelectorAll('textarea.auto').forEach(el => { if(el.clientHeight < 20 || el.scrollHeight > el.clientHeight + 2) fitTA(el); });
+document.addEventListener('input', e => { if(e.target.matches && e.target.matches('textarea.auto')) fitTA(e.target); });
+new MutationObserver(() => requestAnimationFrame(fitAll)).observe(document.body, { childList:true, subtree:true });
+window.addEventListener('resize', fitAll);
+setInterval(fitAll, 1500);
 // ---------- بحث بالكتابة في خانات السور ----------
 (function surahSearch(){
   const norm2 = x => String(x||'').toLowerCase().replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/[ىئ]/g,'ي').replace(/ؤ/g,'و').replace(/[\s\-_'’]/g,'');
