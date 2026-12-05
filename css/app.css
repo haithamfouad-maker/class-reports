@@ -42,7 +42,7 @@ a.btn{text-decoration:none;display:inline-block}
 .stars button.on{background:var(--gold);color:#fff;border-color:var(--gold)}
 .ratingrow{display:grid;grid-template-columns:130px 1fr;gap:6px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .ratingrow:first-of-type{border-top:0}
-.ratingrow input{grid-column:1/-1}
+.ratingrow input,.ratingrow textarea{grid-column:1/-1;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
 .box{border-radius:12px;padding:12px 14px;margin:8px 0;font-size:15px}
 .box.warn{background:#fff6e0;border:1px solid #f0d58a}
 .box.info{background:#eaf4ef;border:1px solid #bfdccd}
