@@ -32,6 +32,13 @@ a.btn{text-decoration:none;display:inline-block}
 .btn.gold{background:var(--gold)}
 .btn.red{background:#fff;color:var(--red);border:1px solid var(--red)}
 .btn.sm{padding:7px 12px;font-size:14px;border-radius:10px}
+/* الزرار بيبان إنه اتداس، وبيقول "بيتحفظ…" لحد ما الحفظ يخلص */
+.btn{transition:transform .08s,filter .08s,opacity .15s}
+.btn:active{transform:scale(.94);filter:brightness(.85)}
+.btn.busy{opacity:.75;cursor:wait;pointer-events:none}
+.btn.busy::before{content:'';display:inline-block;width:13px;height:13px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:btnspin .7s linear infinite;vertical-align:-2px;margin-inline-end:8px}
+.btn.done{background:#1E7B3A;color:#fff;border-color:#1E7B3A}
+@keyframes btnspin{to{transform:rotate(360deg)}}
 .list .item{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line);flex-wrap:wrap}
 .list .item:first-child{border-top:0}
 .list .grow{flex:1;min-width:140px}
