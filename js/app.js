@@ -200,6 +200,10 @@ function reportPage(id){
 }
 
 let R = null, ST = null, touched = {};
+// بيتسجّل مرة واحدة بس؛ قبل كده كل فتحة للمحرر كانت بتضيف مستمعين جداد على #app ومبيتشالوش
+let editorPaint = null;
+const onEditorInput = () => setTimeout(() => { if(editorPaint && $('#pv')) editorPaint(); fitAll(); }, 0);
+app.addEventListener('input', onEditorInput); app.addEventListener('change', onEditorInput);
 function prevBox(pr){
   if(!pr) return '';
   const sn = n => SURAHS[n-1] ? SURAHS[n-1][1] : '';
@@ -313,7 +317,7 @@ ${prevBox(prev)}
   const paintRi = () => { $('#riBox').innerHTML = R.reading.items.map((x,i)=>`<div class="row" style="align-items:end"><label>النوع<select data-ri="${i}.type"><option value="text" ${x.type!=='surah'?'selected':''}>قراءة عادية (كتيب/صفحة)</option><option value="surah" ${x.type==='surah'?'selected':''}>سورة من القرآن</option></select></label>${x.type==='surah' ? `<label>السورة<select data-ri="${i}.surah" data-num>${surahOpts(x.surah)}</select></label><label>الآيات (اختياري)<input data-ri="${i}.ayahs" placeholder="مثال: 1-10" value="${esc(x.ayahs||'')}"></label>` : `<label>إيه اللي قريناه<textarea rows="1" class="auto" data-ri="${i}.text" placeholder="مثال: Iqraa’ book 6, page 15">${esc(x.text||'')}</textarea></label>`}<button class="btn red sm" type="button" data-ridel="${i}">حذف</button></div>`).join(''); };
   const paintRx = () => { $('#rxBox').innerHTML = R.hw.revExtra.map((x,i)=>`<div class="row" style="align-items:end"><label>مراجعة: من سورة<select data-rx="${i}.from" data-num>${surahOpts(x.from)}</select></label><label>إلى سورة (اختياري)<select data-rx="${i}.to" data-num>${surahOpts(x.to)}</select></label><button class="btn red sm" type="button" data-rxdel="${i}">حذف</button></div>`).join(''); };
   showSecs(); paintRates(); paintPhoto(); paintRx(); paintMx(); paintHm(); paintRi(); paintFull(); refresh();
-  app.addEventListener('input', () => setTimeout(() => { paintFull(); fitAll(); },0)); app.addEventListener('change', () => setTimeout(() => { paintFull(); fitAll(); },0)); setTimeout(fitAll, 0);
+  editorPaint = paintFull; setTimeout(fitAll, 0);
 
   const root = app;
   root.oninput = root.onchange = async ev => {
@@ -389,7 +393,14 @@ function scalePreview(){ $$('.pvwrap').forEach(w => { const s = w.clientWidth/19
 window.addEventListener('resize', scalePreview);
 
 // ---------- save / pdf ----------
+// لو الزرار اتداس مرتين بسرعة (أو حفظ ثم حفظ وPDF) قبل ما الحفظ الأول يخلص، كان بيتعمل تقريرين مكررين
+let saving = false;
 async function saveReport(){
+  if(saving){ toast('لحظة، بيتحفظ…'); return null; }
+  saving = true;
+  try { return await doSaveReport(); } finally { saving = false; }
+}
+async function doSaveReport(){
   const st = ST;
   const o = JSON.parse(JSON.stringify(R)); delete o.islamicLines;
   if(o.hw){ o.hw.revExtra = (o.hw.revExtra||[]).filter(x=>x && x.from); o.hw.memoExtra = (o.hw.memoExtra||[]).filter(x=>x && x.surah); }
@@ -405,6 +416,25 @@ async function saveReport(){
   if(!later){ const s2 = { ...st, progress: progForStudent, level:Number(o.level), sheikh:o.sheikh }; await store.put('students', s2); }
   await loadAll(); ST = studentById(st.id);
   return saved;
+}
+// لو التقرير المحذوف كان آخر تقرير للطالب، "آخر حالة" بتاعته كانت بتفضل من التقرير المحذوف،
+// والتقرير الجديد كان بيبدأ منها. دلوقتي بترجع لحالة التقرير اللي قبله.
+async function deleteReport(id){
+  const r = S.reports.find(x=>x.id===id);
+  await store.del('reports', id);
+  const st = r && studentById(r.studentId);
+  if(st){
+    const rest = S.reports.filter(x=>x.studentId===st.id && x.id!==id).sort(sortDesc);
+    const prev = rest[0];
+    // لو مفيش تقارير تانية، نسيب حالة الطالب زي ما هي (ممكن تكون جاية من ملف استيراد)
+    if(prev && sortDesc(r, prev) <= 0){
+      const progress = JSON.parse(JSON.stringify(prev.progress || {}));
+      const ph = (prev.reading?.photos||[]).filter(Boolean)[0] || prev.reading?.photo;
+      if(ph && !progress.readingPhoto) progress.readingPhoto = ph;
+      await store.put('students', { ...st, progress, level:Number(prev.level)||st.level, sheikh:prev.sheikh||st.sheikh });
+    }
+  }
+  await loadAll();
 }
 function printPages(report, student){
   const ac = academyById(report.academyId);
@@ -445,17 +475,54 @@ document.addEventListener('click', async ev => {
     else if(act==='savePdf'){ const s = await saveReport(); if(s){ history.replaceState(null,'','#/report/'+s.id); toast('اتحفظ في السجل، وبيتجهز الـPDF…'); printPages(R, ST); } }
     else if(act==='dupLang'){ const c = JSON.parse(JSON.stringify(R)); c.id=''; c.lang = R.lang==='ar'?'en':'ar'; delete c.islamicLines; editor(c, ST); toast('اتعملت نسخة بلغة '+(c.lang==='ar'?'العربي':'الإنجليزي')+'. اكتب النصوص الحرة بلغتها.'); }
     else if(act==='pdf'){ const r = S.reports.find(x=>x.id===id); printPages(r, studentById(r.studentId)); }
-    else if(act==='delrep'){ if(confirm('حذف التقرير ده من السجل؟')){ await store.del('reports', id); await loadAll(); route(); } }
+    else if(act==='delrep'){ if(confirm('حذف التقرير ده من السجل؟')){ await deleteReport(id); route(); } }
   } catch(e){ console.error(e); toast('حصلت مشكلة: '+(e.message||e)); }
 });
 
+// ---------- استيراد ----------
+// الملف ممكن يكون جاي من حد تاني، فبنتأكد إن الـ IDs والصور والألوان سليمة قبل ما تتحط في الصفحة
+// (القيم دي بتتحط في HTML من غير esc، فملف متلاعب فيه كان ممكن يشغّل كود جوه الموقع).
+const okId = x => typeof x === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(x);
+const okImg = x => typeof x === 'string' && /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(x);
+const okColor = x => typeof x === 'string' && /^#[0-9A-Fa-f]{6}$/.test(x);
+function cleanImported(kind, o){
+  if(!o || typeof o !== 'object' || !okId(o.id)) return null;
+  o = JSON.parse(JSON.stringify(o));
+  if(kind==='academies'){
+    if(o.builtin || BUILTIN_ACADEMIES.some(a=>a.id===o.id)) return null;
+    o.theme = 'custom'; if(!okColor(o.color)) o.color = '#2F5D50'; if(o.logo && !okImg(o.logo)) delete o.logo;
+  }
+  if(kind==='students' || kind==='reports'){
+    if(o.academyId != null && !okId(o.academyId)) return null;
+    const lv = Number(o.level); o.level = lv>=1 && lv<=LEVELS.length ? lv : 1;
+    if(o.progress && o.progress.readingPhoto && !okImg(o.progress.readingPhoto)) o.progress.readingPhoto = '';
+  }
+  if(kind==='reports'){
+    if(!okId(o.studentId)) return null;
+    if(o.reading){ o.reading.photos = (o.reading.photos||[]).filter(okImg); if(o.reading.photo && !okImg(o.reading.photo)) o.reading.photo = ''; }
+  }
+  return o;
+}
 document.addEventListener('change', async ev => {
   if(ev.target.id!=='impIn' || !ev.target.files[0]) return;
-  try{ const j = JSON.parse(await ev.target.files[0].text()); let n=0;
-    for(const st of (j.students||[])){ await store.put('students', st); n++; }
-    for(const rp of (j.reports||[])){ await store.put('reports', rp); }
-    await loadAll(); toast('تم استيراد '+n+' طالب'); route();
-  }catch(e){ toast('الملف غير صالح'); }
+  const inp = ev.target;
+  try{ const j = JSON.parse(await inp.files[0].text()); let n=0, skipped=0;
+    // الأكاديميات والإعدادات كانت بتتحفظ في النسخة الاحتياطية ومبتترجعش، فطلاب الأكاديميات الخاصة كانوا بيضيعوا
+    for(const [kind, arr] of [['academies', j.academies], ['students', j.students], ['reports', j.reports]]){
+      for(const raw of (Array.isArray(arr) ? arr : [])){
+        const o = cleanImported(kind, raw); if(!o){ skipped++; continue; }
+        await store.put(kind, o); if(kind==='students') n++;
+      }
+    }
+    if(j.settings && typeof j.settings === 'object'){
+      const s = { ...S.settings };
+      if(typeof j.settings.teacherEn === 'string') s.teacherEn = j.settings.teacherEn;
+      if(typeof j.settings.teacherAr === 'string') s.teacherAr = j.settings.teacherAr;
+      await store.saveSettings(s);
+    }
+    await loadAll(); toast('تم استيراد '+n+' طالب'+(skipped?` (واتجاهل ${skipped} عنصر مش سليم)`:'')); route();
+  }catch(e){ console.error(e); toast('الملف غير صالح'); }
+  finally { inp.value = ''; }
 });
 // ---------- خانات النص بتكبر وانت بتكتب ----------
 const fitTA = el => { el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; };
