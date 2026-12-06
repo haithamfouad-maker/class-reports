@@ -460,8 +460,24 @@ function fileToDataURL(file, maxW, type='image/jpeg', q=.8){
 }
 
 // ---------- global actions ----------
+// شكل الزرار وهو شغال: بيتقفل ويكتب "بيتحفظ…"، وبعد الحفظ يكتب "✓ اتحفظ" ثانية ونص
+const BUSY = { saveRep:'بيتحفظ…', savePdf:'بيتحفظ…', saveSettings:'بيتحفظ…', dupLang:'بيتعمل…', pdf:'بيتجهز…', login:'لحظة…' };
+const DONE = { saveRep:'✓ اتحفظ', savePdf:'✓ اتحفظ', saveSettings:'✓ اتحفظ' };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 document.addEventListener('click', async ev => {
   const b = ev.target.closest('[data-act]'); if(!b) return;
+  const act = b.dataset.act;
+  if(!BUSY[act] || b.tagName !== 'BUTTON') return runAction(b);
+  if(b.classList.contains('busy')) return;
+  const label = b.innerHTML, t0 = Date.now();
+  b.classList.add('busy'); b.textContent = BUSY[act];
+  const ok = await runAction(b);
+  await sleep(Math.max(0, 500 - (Date.now() - t0))); // عشان التغيير يبان حتى لو الحفظ كان سريع
+  b.classList.remove('busy');
+  if(ok && DONE[act]){ b.classList.add('done'); b.textContent = DONE[act]; await sleep(1500); b.classList.remove('done'); }
+  b.innerHTML = label;
+});
+async function runAction(b){
   const act = b.dataset.act, id = b.dataset.id;
   try {
     if(act==='login') await store.signIn();
@@ -471,13 +487,14 @@ document.addEventListener('click', async ev => {
     else if(act==='editAcademy') academyForm(academyById(id));
     else if(act==='saveSettings'){ await store.saveSettings({ teacherEn:$('#se_en').value.trim(), teacherAr:$('#se_ar').value.trim() }); await loadAll(); toast('اتحفظ'); }
     else if(act==='backup'){ const blob = new Blob([JSON.stringify({ students:S.students, reports:S.reports, academies:S.academies.filter(a=>!a.builtin), settings:S.settings })], {type:'application/json'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `reports-backup-${today()}.json`; a.click(); }
-    else if(act==='saveRep'){ const s = await saveReport(); if(s){ toast('اتحفظ في السجل'); history.replaceState(null,'','#/report/'+s.id); } }
-    else if(act==='savePdf'){ const s = await saveReport(); if(s){ history.replaceState(null,'','#/report/'+s.id); toast('اتحفظ في السجل، وبيتجهز الـPDF…'); printPages(R, ST); } }
+    else if(act==='saveRep'){ const s = await saveReport(); if(s){ toast('اتحفظ في السجل'); history.replaceState(null,'','#/report/'+s.id); } return !!s; }
+    else if(act==='savePdf'){ const s = await saveReport(); if(s){ history.replaceState(null,'','#/report/'+s.id); toast('اتحفظ في السجل، وبيتجهز الـPDF…'); printPages(R, ST); } return !!s; }
     else if(act==='dupLang'){ const c = JSON.parse(JSON.stringify(R)); c.id=''; c.lang = R.lang==='ar'?'en':'ar'; delete c.islamicLines; editor(c, ST); toast('اتعملت نسخة بلغة '+(c.lang==='ar'?'العربي':'الإنجليزي')+'. اكتب النصوص الحرة بلغتها.'); }
     else if(act==='pdf'){ const r = S.reports.find(x=>x.id===id); printPages(r, studentById(r.studentId)); }
     else if(act==='delrep'){ if(confirm('حذف التقرير ده من السجل؟')){ await deleteReport(id); route(); } }
-  } catch(e){ console.error(e); toast('حصلت مشكلة: '+(e.message||e)); }
-});
+    return true;
+  } catch(e){ console.error(e); toast('حصلت مشكلة: '+(e.message||e)); return false; }
+}
 
 // ---------- استيراد ----------
 // الملف ممكن يكون جاي من حد تاني، فبنتأكد إن الـ IDs والصور والألوان سليمة قبل ما تتحط في الصفحة
