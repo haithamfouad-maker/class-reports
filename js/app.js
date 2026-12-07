@@ -8,7 +8,9 @@ const app = $('#app');
 let S = { user:null, academies:[], students:[], reports:[], settings:{} };
 
 // ---------- helpers ----------
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+// اليوم عند المعلم بيبدأ 12 الظهر (مواعيد البلد التانية)، فأي حاجة بعد نص الليل ولحد الظهر تبع اليوم اللي قبله
+const DAY_START_HOUR = 12;
+const today = () => { const d = new Date(Date.now() - DAY_START_HOUR*36e5); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 const toast = (m, ms=2600) => { const t=$('#toast'); t.textContent=m; t.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(()=>t.style.display='none',ms); };
 const getPath = (o,p) => p.split('.').reduce((a,k)=>a==null?a:a[k], o);
 const setPath = (o,p,v) => { const ks=p.split('.'); let a=o; ks.slice(0,-1).forEach(k=>{ if(a[k]==null||typeof a[k]!=='object') a[k]={}; a=a[k]; }); a[ks.at(-1)]=v; };
