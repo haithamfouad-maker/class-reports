@@ -27,19 +27,21 @@ async function loadAll(){
   S.students = students; S.reports = reports; S.settings = settings;
 }
 function shell(title, body, back){
-  app.innerHTML = `<div class="top">${back?`<a href="${back}">‹ رجوع</a>`:''}<h1>${esc(title)}</h1><a href="#/">الرئيسية</a><a href="#/settings">⚙</a>${store.MODE==='firebase'?'<button data-act="out">خروج</button>':''}</div><div class="wrap">${body}</div>`;
+  app.innerHTML = `<div class="top">${back?`<a href="${back}">‹ رجوع</a>`:''}<h1>${esc(title)}</h1><a href="#/today">اليوم</a><a href="#/">الرئيسية</a><a href="#/settings">⚙</a>${store.MODE==='firebase'?'<button data-act="out">خروج</button>':''}</div><div class="wrap">${body}</div>`;
 }
 
 // ---------- router ----------
 async function route(){
   if(!S.user){ return loginScreen(); }
   const h = location.hash.replace(/^#\/?/,'').split('/');
-  const [a,b] = h;
+  const [a,b,c] = h;
   window.scrollTo(0,0);
   if(a==='academy') return academyPage(b);
   if(a==='student') return studentPage(b);
   if(a==='report') return reportPage(b);
-  if(a==='new') return newReport(b);
+  if(a==='new') return newReport(b, c);
+  if(a==='today') return todayPage();
+  if(a==='schedule') return schedulePage();
   if(a==='settings') return settingsPage();
   return home();
 }
@@ -60,7 +62,7 @@ function home(){
     const st = studentById(r.studentId), ac = academyById(r.academyId);
     return `<div class="item"><div class="grow"><b>${esc(st?.name||'—')}</b> <span class="pill">${esc(ac?.short||ac?.name||'')}</span><small>${fmtDate(r.date,false)} · ${r.lang==='ar'?'عربي':'English'}</small></div><a class="btn alt sm" href="#/report/${r.id}">فتح</a><button class="btn sm" data-act="pdf" data-id="${r.id}">PDF</button></div>`;
   }).join('') || '<p style="color:var(--soft)">لسه مفيش تقارير.</p>';
-  shell('تقارير الحصص', `<h2>الأكاديميات</h2><div class="grid">${tiles}<a class="tile add" href="#/academy/new">＋ أكاديمية جديدة</a></div><h2>آخر التقارير</h2><div class="card list">${recent}</div>${store.MODE==='local'?'<div class="box warn">أنت في <b>وضع التجربة</b>: كل شيء بيتحفظ على الجهاز ده فقط. لتفعيل Firebase اتبع ملف README-AR.md.</div>':''}`);
+  shell('تقارير الحصص', `<div class="row" style="margin-bottom:8px"><a class="btn" href="#/today">تقارير اليوم</a><a class="btn alt" href="#/schedule">جدول الطلاب</a></div><h2>الأكاديميات</h2><div class="grid">${tiles}<a class="tile add" href="#/academy/new">＋ أكاديمية جديدة</a></div><h2>آخر التقارير</h2><div class="card list">${recent}</div>${store.MODE==='local'?'<div class="box warn">أنت في <b>وضع التجربة</b>: كل شيء بيتحفظ على الجهاز ده فقط. لتفعيل Firebase اتبع ملف README-AR.md.</div>':''}`);
 }
 
 // ---------- academy ----------
@@ -154,6 +156,54 @@ function studentPage(id){
 <h2>السجل</h2><div class="card list">${reps}</div>`, '#/academy/'+st.academyId);
 }
 
+// ---------- جدول الطلاب + تقارير اليوم ----------
+const DAY_NAMES = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت']; // نفس ترقيم getDay
+const WEEK = [6,0,1,2,3,4,5]; // الأسبوع بيبدأ من السبت
+const STATUS = { active:'مستمر', vacation:'في إجازة', stopped:'متوقف' };
+const daysOf = st => Array.isArray(st.days) ? st.days : [];
+const statusOf = st => STATUS[st.status] ? st.status : 'active';
+const byName = (a,b) => String(a.name||'').localeCompare(String(b.name||''));
+const soft = t => `<p style="color:var(--soft)">${t}</p>`;
+async function patchStudent(st, patch, repaint){
+  const before = { ...st };
+  Object.assign(st, patch); repaint();
+  try { await store.put('students', st); }
+  catch(e){ Object.assign(st, before); repaint(); throw e; }
+}
+function schedulePage(){
+  const groups = S.academies.map(a=>{
+    const studs = S.students.filter(s=>s.academyId===a.id).sort(byName);
+    if(!studs.length) return '';
+    return `<h2>${esc(a.nameAr||a.name)}</h2><div class="card list">${studs.map(s=>`<div class="item" style="flex-wrap:wrap"><div class="grow"><b>${esc(s.name)}</b></div>
+<select data-status="${s.id}" style="width:auto">${Object.entries(STATUS).map(([k,l])=>`<option value="${k}" ${statusOf(s)===k?'selected':''}>${l}</option>`).join('')}</select>
+<div style="display:flex;gap:6px;flex-wrap:wrap;width:100%">${WEEK.map(d=>`<button type="button" class="btn sm${daysOf(s).includes(d)?'':' alt'}" aria-pressed="${daysOf(s).includes(d)}" data-act="day" data-id="${s.id}" data-day="${d}">${DAY_NAMES[d]}</button>`).join('')}</div></div>`).join('')}</div>`;
+  }).join('') || soft('لسه مفيش طلاب.');
+  shell('جدول الطلاب', soft('دوس على أيام حصص كل طالب (الملوّن = عنده حصة). بيتحفظ لوحده.') + groups, '#/');
+  $$('[data-status]').forEach(el => el.onchange = async () => {
+    try { await patchStudent(studentById(el.dataset.status), { status: el.value }, schedulePage); toast('اتحفظ'); }
+    catch(e){ console.error(e); toast('حصلت مشكلة: '+(e.message||e)); }
+  });
+}
+let dayPick = ''; // فاضي = النهارده
+function todayPage(){
+  const date = dayPick || today(), day = new Date(date+'T00:00:00').getDay();
+  const done = new Map(S.reports.filter(r=>r.date===date).map(r=>[r.studentId, r]));
+  const due = S.students.filter(s => done.has(s.id) || (statusOf(s)==='active' && daysOf(s).includes(day))).sort(byName);
+  const skipped = s => (s.skips||[]).includes(date);
+  const row = (s, buttons) => { const a = academyById(s.academyId); return `<div class="item"><div class="grow"><a href="#/student/${s.id}"><b>${esc(s.name)}</b></a> <span class="pill">${esc(a?.short||a?.name||'')}</span></div>${buttons}</div>`; };
+  const section = (title, list, buttons, empty) => `<h2>${title} (${list.length})</h2><div class="card list">${list.map(s=>row(s, buttons(s))).join('') || soft(empty)}</div>`;
+  const pending = due.filter(s=>!done.has(s.id) && !skipped(s));
+  const finished = due.filter(s=>done.has(s.id));
+  const none = due.filter(s=>!done.has(s.id) && skipped(s));
+  const noDays = S.students.filter(s=>statusOf(s)==='active' && !daysOf(s).length).length;
+  shell('تقارير اليوم', `<div class="card"><label>التاريخ (${DAY_NAMES[day]||''})<input type="date" id="tdDate" value="${date}"></label></div>
+${noDays?`<div class="box warn">فيه ${noDays} طالب لسه ملهمش أيام. <a href="#/schedule">حدّد أيامهم من الجدول</a></div>`:''}
+${section('لسه من غير تقرير', pending, s=>`<a class="btn sm" href="#/new/${s.id}/${date}">تقرير جديد</a><button class="btn alt sm" data-act="skip" data-id="${s.id}" data-date="${date}">ملوش تقرير</button>`, 'مفيش حد ناقص.')}
+${section('اتعمل لهم تقرير', finished, s=>`<a class="btn alt sm" href="#/report/${done.get(s.id).id}">فتح</a><button class="btn sm" data-act="pdf" data-id="${done.get(s.id).id}">PDF</button>`, 'لسه مفيش.')}
+${none.length?section('ملوش تقرير', none, s=>`<button class="btn alt sm" data-act="unskip" data-id="${s.id}" data-date="${date}">رجّعه</button>`, ''):''}`, '#/');
+  $('#tdDate').onchange = e => { dayPick = e.target.value === today() ? '' : e.target.value; todayPage(); };
+}
+
 // ---------- settings ----------
 function settingsPage(){
   shell('الإعدادات', `<div class="card"><h3>اسم المعلم في التقارير</h3><label>بالإنجليزي<input id="se_en" value="${esc(S.settings.teacherEn||'Haitham Fouad')}"></label><label>بالعربي<input id="se_ar" value="${esc(S.settings.teacherAr||'أ/ هيثم فؤاد')}"></label><button class="btn" data-act="saveSettings">حفظ</button></div>
@@ -187,10 +237,11 @@ function blankReport(st, prevReport){
     sheikh: st.sheikh || 'husary', progress:P
   };
 }
-function newReport(studentId){
+function newReport(studentId, date){
   const st = studentById(studentId); if(!st) return home();
   const prev = S.reports.filter(x=>x.studentId===st.id).sort(sortDesc)[0];
   const r = blankReport(st, prev);
+  if(/^\d{4}-\d{2}-\d{2}$/.test(date||'')) r.date = date;
   editor(r, st);
 }
 function reportPage(id){
@@ -491,6 +542,8 @@ async function runAction(b){
     else if(act==='savePdf'){ const s = await saveReport(); if(s){ history.replaceState(null,'','#/report/'+s.id); toast('اتحفظ في السجل، وبيتجهز الـPDF…'); printPages(R, ST); } return !!s; }
     else if(act==='dupLang'){ const c = JSON.parse(JSON.stringify(R)); c.id=''; c.lang = R.lang==='ar'?'en':'ar'; delete c.islamicLines; editor(c, ST); toast('اتعملت نسخة بلغة '+(c.lang==='ar'?'العربي':'الإنجليزي')+'. اكتب النصوص الحرة بلغتها.'); }
     else if(act==='pdf'){ const r = S.reports.find(x=>x.id===id); printPages(r, studentById(r.studentId)); }
+    else if(act==='day'){ const st = studentById(id), d = Number(b.dataset.day), days = daysOf(st); await patchStudent(st, { days: days.includes(d) ? days.filter(x=>x!==d) : [...days, d] }, schedulePage); }
+    else if(act==='skip' || act==='unskip'){ const st = studentById(id), date = b.dataset.date, rest = (st.skips||[]).filter(x=>x!==date); await patchStudent(st, { skips: act==='skip' ? [...rest, date].slice(-100) : rest }, todayPage); }
     else if(act==='delrep'){ if(confirm('حذف التقرير ده من السجل؟')){ await deleteReport(id); route(); } }
     return true;
   } catch(e){ console.error(e); toast('حصلت مشكلة: '+(e.message||e)); return false; }
