@@ -71,11 +71,11 @@ a.btn{text-decoration:none;display:inline-block}
 .tablist{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 #printRoot{display:none}
 @media print{
-  @page{size:1920px 1080px;margin:0}
+  @page{size:A4 landscape;margin:0}
   html,body{background:#fff!important;margin:0!important}
   #app,#toast,.modal{display:none!important}
   #printRoot{display:block!important}
-  #printRoot .page{break-after:page;page-break-after:always;break-inside:avoid}
+  #printRoot .page{zoom:.58465;break-after:page;page-break-after:always;break-inside:avoid}
 }
 
 .hint{font-size:13px;color:var(--soft);margin:-4px 0 10px;line-height:1.6}
